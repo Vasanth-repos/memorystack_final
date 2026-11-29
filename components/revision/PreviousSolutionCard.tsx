@@ -1,8 +1,24 @@
 import React from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ExternalLink, FileCode, CheckCircle2 } from 'lucide-react-native';
 import type { PreviousSolutionSnapshot } from '../../types/revision';
 import { COLORS as C } from '../../constants/topics';
+
+async function safeOpenProblemUrl(rawUrl: string) {
+  try {
+    const clean = /^https?:\/\//i.test(rawUrl.trim())
+      ? rawUrl.trim()
+      : `https://${rawUrl.trim()}`;
+    const ok = await Linking.canOpenURL(clean);
+    if (ok) {
+      await Linking.openURL(clean);
+    } else {
+      Alert.alert('Cannot open link', clean);
+    }
+  } catch {
+    Alert.alert('Cannot open link', 'The saved problem URL could not be opened.');
+  }
+}
 
 export function PreviousSolutionCard({
   solution,
@@ -22,7 +38,7 @@ export function PreviousSolutionCard({
           You skipped pasting code when adding this problem. You can review the problem statement and examples through the platform link below, then proceed to the coding editor.
         </Text>
         {problemUrl && (
-          <Pressable style={s.linkButton} onPress={() => Linking.openURL(problemUrl)}>
+          <Pressable style={s.linkButton} onPress={() => safeOpenProblemUrl(problemUrl)}>
             <ExternalLink size={16} color="#fff" style={{ marginRight: 6 }} />
             <Text style={s.linkButtonText}>Open problem on platform ↗</Text>
           </Pressable>

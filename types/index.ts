@@ -1,5 +1,21 @@
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 export type RevisionStatus = 'pending' | 'completed' | 'overdue';
+export type AuthProviderType = 'google' | 'email' | 'guest';
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl?: string | null;
+  provider?: AuthProviderType;
+}
+
+export interface PendingSyncItem {
+  id: string;
+  kind: 'add_problem' | 'complete_revision';
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
 
 export interface Problem {
   id: string;

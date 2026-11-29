@@ -12,7 +12,6 @@ export async function searchProblems(platform: Platform, query: string, signal?:
         platform,
         query,
         limit: 10,
-        signal: signal?.aborted,
       });
       if (res && Array.isArray(res.items) && res.items.length > 0) {
         return res;

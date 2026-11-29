@@ -1,4 +1,4 @@
-import { BUNDLED_PROBLEM_CATALOG } from '../constants/catalogData';
+import { BUNDLED_PROBLEM_CATALOG } from '../constants/catalogData.ts';
 import type { Platform, ProblemSearchResponse, ProblemCatalogItem } from '../types/problem';
 
 export function searchLocalCatalog(platform: Platform, query: string, limit = 10): ProblemSearchResponse {

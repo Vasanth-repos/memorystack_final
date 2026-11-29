@@ -1,10 +1,21 @@
 import NetInfo from '@react-native-community/netinfo';
-import { useEffect, useState } from 'react';
-import { Alert, BackHandler, ScrollView, Text } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { ChevronDown, ChevronUp, BookOpen, Play, Send } from 'lucide-react-native';
 import type { SupportedLanguage } from '../../../types/problem';
 import type { SubmissionResponse } from '../../../types/compiler';
-import { Button, ui } from '../../../components/UI';
+import { Button, Pill, ui } from '../../../components/UI';
 import { LanguageSelector } from '../../../components/compiler/LanguageSelector';
 import { LightweightCodeEditor } from '../../../components/compiler/LightweightCodeEditor';
 import { SubmissionStatusCard } from '../../../components/compiler/SubmissionStatusCard';
@@ -14,20 +25,17 @@ import { ErrorState } from '../../../components/common/ErrorState';
 import { usePracticeProblem } from '../../../hooks/usePracticeProblem';
 import { useCodeDraft } from '../../../hooks/useCodeDraft';
 import { runSampleTests, submitSolution } from '../../../services/compilerService';
+import { COLORS as C } from '../../../constants/topics';
 
 export default function Compiler() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const nav = useNavigation();
   const { data, loading, error, retry } = usePracticeProblem(id);
   const [language, setLanguage] = useState<SupportedLanguage>('python');
-  const [online, setOnline] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [showProblemDetail, setShowProblemDetail] = useState(false);
   const [result, setResult] = useState<SubmissionResponse>();
   const { source, setSource } = useCodeDraft(id, language, data?.starterCode[language] ?? '');
-
-  useEffect(() => {
-    return NetInfo.addEventListener(x => setOnline(Boolean(x.isConnected && x.isInternetReachable !== false)));
-  }, []);
 
   useEffect(() => {
     const warn = () => {
@@ -45,7 +53,7 @@ export default function Compiler() {
     };
   }, [source, busy, nav]);
 
-  if (loading) return <LoadingState label="Loading compiler..." />;
+  if (loading) return <LoadingState label="Loading compiler & problem environment..." />;
   if (error || !data) return <ErrorState message={error ?? 'Compiler unavailable.'} onRetry={retry} />;
 
   const execute = async (mode: 'run' | 'submit') => {
@@ -53,12 +61,24 @@ export default function Compiler() {
     setResult(undefined);
     try {
       const fn = mode === 'run' ? runSampleTests : submitSolution;
-      const r = await fn({ revisionId: id, practiceProblemId: data.id, language, sourceCode: source });
+      const r = await fn({
+        revisionId: id,
+        practiceProblemId: data.id,
+        language,
+        sourceCode: source,
+      });
       setResult(r);
       if (mode === 'submit' && r.status === 'accepted') {
         router.replace({
           pathname: '/revision/[id]/result',
-          params: { id, submissionId: r.submissionId, score: String(r.score ?? 100), tests: String(r.testsTotal) },
+          params: {
+            id,
+            submissionId: r.submissionId,
+            score: String(r.score ?? 100),
+            tests: String(r.testsTotal),
+            timeComplexity: r.complexity?.detectedTimeComplexity ?? 'O(n)',
+            spaceComplexity: r.complexity?.detectedSpaceComplexity ?? 'O(1)',
+          },
         });
       }
     } catch (e) {
@@ -69,34 +89,206 @@ export default function Compiler() {
   };
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-      <RevisionProgressHeader step={3} />
-      <Text style={ui.title}>{data.title}</Text>
-      <Text style={ui.subtitle}>Type your solution below and test it.</Text>
-      <LanguageSelector
-        value={language}
-        onChange={l => {
-          setLanguage(l);
-          setSource(data?.starterCode[l] ?? '');
-        }}
-      />
-      <LightweightCodeEditor
-        value={source}
-        onChange={setSource}
-        onReset={() => setSource(data?.starterCode[language] ?? '')}
-      />
-      <Button
-        outline
-        title={busy ? 'Running...' : 'Run sample tests'}
-        disabled={busy || !source.trim()}
-        onPress={() => execute('run')}
-      />
-      <Button
-        title={busy ? 'Submitting...' : 'Submit hidden tests'}
-        disabled={busy || !source.trim()}
-        onPress={() => execute('submit')}
-      />
-      {result && <SubmissionStatusCard result={result} />}
-    </ScrollView>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: C.bg }}
+    >
+      <ScrollView
+        style={ui.screen}
+        contentContainerStyle={[ui.content, { paddingBottom: 40 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <RevisionProgressHeader step={3} />
+
+        {/* Problem Header */}
+        <View style={s.problemHeader}>
+          <View style={s.titleRow}>
+            <Text style={s.problemTitle}>{data.title}</Text>
+            <Pill text={data.difficulty} tone={data.difficulty === 'Easy' ? 'green' : data.difficulty === 'Medium' ? 'orange' : 'purple'} />
+          </View>
+          <Text style={s.topicTag}>
+            {data.topic}{data.pattern ? ` · ${data.pattern}` : ''}
+          </Text>
+        </View>
+
+        {/* Quick Problem Sheet Toggle */}
+        <Pressable
+          style={s.accordionToggle}
+          onPress={() => setShowProblemDetail(!showProblemDetail)}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <BookOpen size={16} color={C.primary} style={{ marginRight: 8 }} />
+            <Text style={s.accordionTitle}>
+              {showProblemDetail ? 'Hide Problem Statement & Examples' : 'View Problem Statement & Examples'}
+            </Text>
+          </View>
+          {showProblemDetail ? (
+            <ChevronUp size={18} color={C.muted} />
+          ) : (
+            <ChevronDown size={18} color={C.muted} />
+          )}
+        </Pressable>
+
+        {showProblemDetail && (
+          <View style={s.problemDetailBox}>
+            <Text style={s.statementText}>{data.statement}</Text>
+
+            {data.constraints && data.constraints.length > 0 && (
+              <View style={{ marginTop: 12 }}>
+                <Text style={s.sectionLabel}>Constraints:</Text>
+                {data.constraints.map((c, i) => (
+                  <Text key={i} style={s.constraintItem}>• {c}</Text>
+                ))}
+              </View>
+            )}
+
+            {data.examples && data.examples.length > 0 && (
+              <View style={{ marginTop: 12 }}>
+                <Text style={s.sectionLabel}>Examples:</Text>
+                {data.examples.map((ex, i) => (
+                  <View key={i} style={s.exampleCard}>
+                    <Text style={s.exampleText}><Text style={{ fontWeight: '700' }}>Input: </Text>{ex.input}</Text>
+                    <Text style={s.exampleText}><Text style={{ fontWeight: '700' }}>Output: </Text>{ex.output}</Text>
+                    {ex.explanation && (
+                      <Text style={s.exampleExplanation}>{ex.explanation}</Text>
+                    )}
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Language Selector */}
+        <LanguageSelector
+          value={language}
+          onChange={l => {
+            setLanguage(l);
+            setSource(data?.starterCode[l] ?? '');
+          }}
+        />
+
+        {/* Code Editor */}
+        <LightweightCodeEditor
+          value={source}
+          onChange={setSource}
+          onReset={() => setSource(data?.starterCode[language] ?? '')}
+        />
+
+        {/* Action Buttons */}
+        <View style={s.actionRow}>
+          <View style={{ flex: 1 }}>
+            <Button
+              outline
+              title={busy ? 'Testing...' : '▶ Run Sample Tests'}
+              disabled={busy || !source.trim()}
+              onPress={() => execute('run')}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={busy ? 'Verifying...' : '✓ Submit Solution'}
+              disabled={busy || !source.trim()}
+              onPress={() => execute('submit')}
+            />
+          </View>
+        </View>
+
+        {/* Verified Result Card */}
+        {result && <SubmissionStatusCard result={result} />}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
+
+const s = StyleSheet.create({
+  problemHeader: {
+    marginBottom: 8,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  problemTitle: {
+    flex: 1,
+    fontSize: 20,
+    fontWeight: '800',
+    color: C.ink,
+    marginRight: 8,
+  },
+  topicTag: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: C.primary,
+    marginTop: 4,
+  },
+  accordionToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#fff',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: C.line,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  accordionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: C.ink,
+  },
+  problemDetailBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 10,
+  },
+  statementText: {
+    fontSize: 13.5,
+    color: C.ink,
+    lineHeight: 20,
+  },
+  sectionLabel: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#475569',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  constraintItem: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 18,
+  },
+  exampleCard: {
+    backgroundColor: '#F8FAFC',
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  exampleText: {
+    fontFamily: 'monospace',
+    fontSize: 11.5,
+    color: '#1E293B',
+    lineHeight: 17,
+  },
+  exampleExplanation: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 4,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+    marginBottom: 12,
+  },
+});

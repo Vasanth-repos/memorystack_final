@@ -2,92 +2,158 @@ import { invokeEdge } from '../lib/edgeFunctions';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useStore } from '../store/useStore';
 import { cacheRevisionContext, getCachedRevisionContext } from './revisionCache';
-import { buildLocalRevisionContext } from './revisionService';
+import { buildLocalRevisionContext, getPracticeProblemJudgeData } from './revisionService';
+import { evaluateCodeSubmission } from '../lib/codeEvaluator';
+import { analyzeComplexity } from '../lib/complexityAnalyzer';
 import type { RunCodeRequest, SubmissionResponse } from '../types/compiler';
 
+function canUseCloudCompiler(): boolean {
+  const user = useStore.getState().user;
+  return isSupabaseConfigured && Boolean(user) && user?.provider !== 'guest';
+}
+
 export async function runSampleTests(input: RunCodeRequest): Promise<SubmissionResponse> {
-  if (isSupabaseConfigured) {
+  if (canUseCloudCompiler()) {
     try {
       const res = await invokeEdge<SubmissionResponse>('run-code', input);
       if (res && res.submissionId) return res;
     } catch {
-      // Fallback to local test execution simulator
+      // Fallback to local test execution engine
     }
   }
 
-  // Local simulated execution for demo / offline mode
-  const code = input.sourceCode.trim();
-  const hasSyntax = code.length > 10;
+  const judgeData = getPracticeProblemJudgeData(input.practiceProblemId, input.revisionId);
+  const sampleTests =
+    judgeData.visibleTests && judgeData.visibleTests.length > 0
+      ? judgeData.visibleTests
+      : [
+          { input: 'Sample 1', expectedOutput: 'Valid output' },
+          { input: 'Sample 2', expectedOutput: 'Valid output' },
+        ];
 
-  if (!hasSyntax) {
-    return {
-      submissionId: `sim-run-${Date.now()}`,
-      status: 'wrong_answer',
-      testsPassed: 0,
-      testsTotal: 2,
-      runtimeMs: 15,
-      memoryKb: 12000,
-      compilerOutput: 'Test 1: Failed (No output returned)\nTest 2: Failed (No output returned)',
-      visibleResults: [
-        { index: 1, passed: false, input: 'Sample 1', expected: 'Valid output', actual: 'None', runtimeMs: 10 },
-        { index: 2, passed: false, input: 'Sample 2', expected: 'Valid output', actual: 'None', runtimeMs: 12 },
-      ],
-    };
-  }
+  const evalResult = evaluateCodeSubmission({
+    language: input.language,
+    sourceCode: input.sourceCode,
+    tests: sampleTests,
+    checkerType: judgeData.checkerType || 'trimmed',
+  });
+
+  const complexity = analyzeComplexity(
+    input.sourceCode,
+    input.language,
+    judgeData.expectedTimeComplexity || 'O(n)',
+    judgeData.expectedSpaceComplexity || 'O(1)',
+    evalResult.runtimeMs
+  );
 
   return {
-    submissionId: `sim-run-${Date.now()}`,
-    status: 'accepted',
-    testsPassed: 2,
-    testsTotal: 2,
-    runtimeMs: 38,
-    memoryKb: 14200,
-    compilerOutput: 'Sample tests ran successfully.\nTest 1: Passed (0.02s)\nTest 2: Passed (0.02s)',
-    visibleResults: [
-      { index: 1, passed: true, input: 'Sample 1', expected: 'Valid output', actual: 'Valid output', runtimeMs: 18 },
-      { index: 2, passed: true, input: 'Sample 2', expected: 'Valid output', actual: 'Valid output', runtimeMs: 20 },
-    ],
+    submissionId: `run-${Date.now()}`,
+    status: evalResult.status,
+    testsPassed: evalResult.testsPassed,
+    testsTotal: evalResult.testsTotal,
+    runtimeMs: evalResult.runtimeMs,
+    memoryKb: evalResult.memoryKb,
+    compilerOutput: evalResult.compilerOutput,
+    failureSummary: evalResult.failureSummary,
+    visibleResults: evalResult.results,
+    complexity,
   };
 }
 
 export async function submitSolution(input: RunCodeRequest): Promise<SubmissionResponse> {
-  if (isSupabaseConfigured) {
+  const activeUserId = useStore.getState().user?.id || 'anonymous';
+
+  if (canUseCloudCompiler()) {
     try {
       const res = await invokeEdge<SubmissionResponse>('submit-solution', input);
-      if (res && res.submissionId) return res;
+      if (res && res.submissionId) {
+        if (res.status === 'accepted') {
+          const score = res.score ?? 100;
+          useStore.getState().completeRevision(input.revisionId, {
+            score,
+            timeTaken: Math.max(1, Math.round((res.runtimeMs ?? 1000) / 1000)),
+            attempts: 1,
+            timeComplexity: res.complexity?.detectedTimeComplexity ?? 'O(n)',
+            spaceComplexity: res.complexity?.detectedSpaceComplexity ?? 'O(1)',
+          });
+        }
+        return res;
+      }
     } catch {
       // Fallback to local submission evaluator
     }
   }
 
-  const score = 100;
-  // Mark completed in the local Zustand store
-  useStore.getState().completeRevision(input.revisionId, {
-    score,
-    timeTaken: 15,
-    attempts: 1,
-    timeComplexity: 'O(n)',
-    spaceComplexity: 'O(1)',
+  const judgeData = getPracticeProblemJudgeData(input.practiceProblemId, input.revisionId);
+  const hiddenTests =
+    judgeData.hiddenTests && judgeData.hiddenTests.length > 0
+      ? judgeData.hiddenTests
+      : [
+          { input: 'Test 1', expectedOutput: 'Valid' },
+          { input: 'Test 2', expectedOutput: 'Valid' },
+          { input: 'Test 3', expectedOutput: 'Valid' },
+        ];
+
+  const evalResult = evaluateCodeSubmission({
+    language: input.language,
+    sourceCode: input.sourceCode,
+    tests: hiddenTests,
+    checkerType: judgeData.checkerType || 'trimmed',
   });
 
-  // Update cached revision context so result screen displays verified completion
-  let context = await getCachedRevisionContext(input.revisionId);
+  const complexity = analyzeComplexity(
+    input.sourceCode,
+    input.language,
+    judgeData.expectedTimeComplexity || 'O(n)',
+    judgeData.expectedSpaceComplexity || 'O(1)',
+    evalResult.runtimeMs
+  );
+
+  if (evalResult.status !== 'accepted') {
+    return {
+      submissionId: `submit-${Date.now()}`,
+      status: evalResult.status,
+      testsPassed: evalResult.testsPassed,
+      testsTotal: evalResult.testsTotal,
+      runtimeMs: evalResult.runtimeMs,
+      memoryKb: evalResult.memoryKb,
+      compilerOutput: evalResult.compilerOutput,
+      failureSummary: evalResult.failureSummary || 'One or more hidden test cases failed.',
+      visibleResults: evalResult.results,
+      complexity,
+    };
+  }
+
+  const score = complexity.isOptimalTime && complexity.isOptimalSpace ? 100 : 90;
+
+  useStore.getState().completeRevision(input.revisionId, {
+    score,
+    timeTaken: Math.max(1, Math.round(evalResult.runtimeMs / 1000)),
+    attempts: 1,
+    timeComplexity: complexity.detectedTimeComplexity,
+    spaceComplexity: complexity.detectedSpaceComplexity,
+  });
+
+  let context = await getCachedRevisionContext(input.revisionId, activeUserId);
   if (!context) {
     context = buildLocalRevisionContext(input.revisionId);
   }
   context.revision.status = 'completed';
   context.revision.verificationStatus = 'passed';
   context.revision.score = score;
-  await cacheRevisionContext(input.revisionId, context);
+  await cacheRevisionContext(input.revisionId, context, activeUserId);
 
   return {
-    submissionId: `sim-submit-${Date.now()}`,
+    submissionId: `submit-${Date.now()}`,
     status: 'accepted',
-    testsPassed: 5,
-    testsTotal: 5,
-    runtimeMs: 52,
-    memoryKb: 15400,
-    compilerOutput: 'All hidden test cases passed successfully!\n5/5 test cases passed.',
+    testsPassed: evalResult.testsPassed,
+    testsTotal: evalResult.testsTotal,
+    runtimeMs: evalResult.runtimeMs,
+    memoryKb: evalResult.memoryKb,
+    compilerOutput:
+      `All ${evalResult.testsTotal} hidden test cases passed successfully!\n` +
+      evalResult.compilerOutput,
     score,
+    complexity,
   };
 }

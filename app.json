@@ -12,7 +12,11 @@
     },
     "android": {
       "package": "com.memorystack.app",
-      "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE", "POST_NOTIFICATIONS"],
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -26,7 +30,12 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-notifications", { "color": "#6C4EF5" }],
+      [
+        "expo-notifications",
+        {
+          "color": "#6C4EF5"
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -36,7 +45,8 @@
             "targetSdkVersion": 36
           }
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "memorystack"
   }

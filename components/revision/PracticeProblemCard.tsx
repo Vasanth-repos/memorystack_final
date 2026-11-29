@@ -1,1 +1,139 @@
-import {StyleSheet,Text,View} from 'react-native';import type {PracticeProblem} from '../../types/revision';import {Pill,ui} from '../UI';import {COLORS as C} from '../../constants/topics';export function PracticeProblemCard({problem}:{problem:PracticeProblem}){return <View><View style={ui.between}><Text style={s.title}>{problem.title}</Text><Pill text={problem.difficulty} tone="orange"/></View><Text style={s.meta}>{problem.topic}{problem.pattern?` · ${problem.pattern}`:''}</Text><Text style={s.statement}>{problem.statement}</Text><Text style={s.heading}>Constraints</Text>{problem.constraints.map((x,i)=><Text key={i} style={s.item}>• {x}</Text>)}<Text style={s.heading}>Examples</Text>{problem.examples.map((x,i)=><View key={i} style={s.example}><Text style={s.code}>Input: {x.input}</Text><Text style={s.code}>Output: {x.output}</Text>{x.explanation&&<Text style={s.item}>{x.explanation}</Text>}</View>)}</View>}const s=StyleSheet.create({title:{flex:1,fontSize:22,fontWeight:'800',color:C.ink},meta:{color:C.primary,fontWeight:'700',marginTop:6},statement:{color:C.ink,lineHeight:22,marginTop:18},heading:{fontWeight:'800',color:C.ink,marginTop:20,marginBottom:7},item:{color:C.muted,lineHeight:20},example:{backgroundColor:'#F1F0F5',padding:12,borderRadius:8,marginBottom:8},code:{fontFamily:'monospace',color:C.ink,fontSize:12,lineHeight:19}})
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import type { PracticeProblem } from '../../types/revision';
+import { Pill, ui } from '../UI';
+import { COLORS as C } from '../../constants/topics';
+import { Zap, BookOpen, Layers } from 'lucide-react-native';
+
+export function PracticeProblemCard({ problem }: { problem: PracticeProblem }) {
+  const tone = problem.difficulty === 'Easy' ? 'green' : problem.difficulty === 'Medium' ? 'orange' : 'purple';
+
+  return (
+    <View style={s.container}>
+      {/* Title and Difficulty */}
+      <View style={s.header}>
+        <Text style={s.title}>{problem.title}</Text>
+        <Pill text={problem.difficulty} tone={tone} />
+      </View>
+
+      {/* Topic & Algorithmic Pattern */}
+      <View style={s.topicRow}>
+        <Layers size={14} color={C.primary} style={{ marginRight: 5 }} />
+        <Text style={s.meta}>
+          {problem.topic}{problem.pattern ? ` · ${problem.pattern}` : ''}
+          {problem.subtopic ? ` (${problem.subtopic})` : ''}
+        </Text>
+      </View>
+
+      {/* Problem Statement */}
+      <Text style={s.statement}>{problem.statement}</Text>
+
+      {/* Constraints */}
+      {problem.constraints && problem.constraints.length > 0 && (
+        <View style={s.section}>
+          <Text style={s.heading}>Constraints</Text>
+          {problem.constraints.map((x, i) => (
+            <Text key={i} style={s.constraintItem}>• {x}</Text>
+          ))}
+        </View>
+      )}
+
+      {/* Examples */}
+      {problem.examples && problem.examples.length > 0 && (
+        <View style={s.section}>
+          <Text style={s.heading}>Examples</Text>
+          {problem.examples.map((x, i) => (
+            <View key={i} style={s.exampleCard}>
+              <Text style={s.codeLine}>
+                <Text style={{ fontWeight: '700', color: '#475569' }}>Input: </Text>
+                {x.input}
+              </Text>
+              <Text style={s.codeLine}>
+                <Text style={{ fontWeight: '700', color: '#475569' }}>Output: </Text>
+                {x.output}
+              </Text>
+              {x.explanation && (
+                <Text style={s.exampleExplanation}>{x.explanation}</Text>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  container: {
+    marginBottom: 20,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  title: {
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '900',
+    color: C.ink,
+    lineHeight: 28,
+  },
+  topicRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  meta: {
+    color: C.primary,
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  statement: {
+    color: C.ink,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  section: {
+    marginTop: 18,
+  },
+  heading: {
+    fontWeight: '800',
+    fontSize: 12.5,
+    color: '#334155',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  constraintItem: {
+    color: '#64748B',
+    fontSize: 12.5,
+    lineHeight: 20,
+    marginBottom: 2,
+  },
+  exampleCard: {
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 8,
+  },
+  codeLine: {
+    fontFamily: 'monospace',
+    color: '#0F172A',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  exampleExplanation: {
+    color: '#64748B',
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF2F6',
+    paddingTop: 6,
+  },
+});

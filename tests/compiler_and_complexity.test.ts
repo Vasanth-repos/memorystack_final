@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkSyntax, transpilePythonToExecutable, evaluateCodeSubmission, parseTestInputs } from '../lib/codeEvaluator.ts';
+import { analyzeComplexity, normalizeComplexity } from '../lib/complexityAnalyzer.ts';
+import { generateDynamicPracticeProblem, matchTemplateKey } from '../services/practiceProblemGenerator.ts';
+
+test('syntax validator detects valid and broken code', () => {
+  // Valid Python
+  const validPy = `class Solution:\n    def solve(self, nums):\n        return sum(nums)`;
+  assert.equal(checkSyntax(validPy, 'python').valid, true);
+
+  // Unclosed bracket
+  const brokenBracket = `class Solution:\n    def solve(self, nums):\n        return [nums[0]`;
+  const res1 = checkSyntax(brokenBracket, 'python');
+  assert.equal(res1.valid, false);
+  assert.ok(res1.error?.includes('Unclosed bracket'));
+
+  // Missing colon in python
+  const missingColon = `class Solution:\n    def solve(self, nums)\n        return 0`;
+  const res2 = checkSyntax(missingColon, 'python');
+  assert.equal(res2.valid, false);
+  assert.ok(res2.error?.includes("Missing colon ':'"));
+});
+
+test('test input parser handles varied formats', () => {
+  // Key=value format
+  const parsed1 = parseTestInputs('nums = [2, 7, 11, 15], target = 9');
+  assert.deepEqual(parsed1, [[2, 7, 11, 15], 9]);
+
+  // JSON Array
+  const parsed2 = parseTestInputs('[1, 2, 3]');
+  assert.deepEqual(parsed2, [[1, 2, 3]]);
+
+  // Multiple comma values
+  const parsed3 = parseTestInputs('n = 3');
+  assert.deepEqual(parsed3, [3]);
+});
+
+test('code evaluator verifies correct solutions as accepted', () => {
+  const correctTwoSum = `class Solution:
+    def findTargetPair(self, nums: list[int], target: int) -> list[int]:
+        seen = {}
+        for i, num in enumerate(nums):
+            diff = target - num
+            if diff in seen:
+                return [seen[diff], i]
+            seen[num] = i
+        return []`;
+
+  const tests = [
+    { input: 'nums = [2, 7, 11, 15], target = 9', expectedOutput: '[0, 1]' },
+    { input: 'nums = [3, 2, 4], target = 6', expectedOutput: '[1, 2]' },
+  ];
+
+  const result = evaluateCodeSubmission({
+    language: 'python',
+    sourceCode: correctTwoSum,
+    tests,
+  });
+
+  assert.equal(result.status, 'accepted');
+  assert.equal(result.testsPassed, 2);
+  assert.equal(result.testsTotal, 2);
+});
+
+test('code evaluator rejects incorrect solutions with wrong_answer', () => {
+  const wrongTwoSum = `class Solution:
+    def findTargetPair(self, nums: list[int], target: int) -> list[int]:
+        return [0, 0]`;
+
+  const tests = [
+    { input: 'nums = [2, 7, 11, 15], target = 9', expectedOutput: '[0, 1]' },
+    { input: 'nums = [3, 2, 4], target = 6', expectedOutput: '[1, 2]' },
+  ];
+
+  const result = evaluateCodeSubmission({
+    language: 'python',
+    sourceCode: wrongTwoSum,
+    tests,
+  });
+
+  assert.equal(result.status, 'wrong_answer');
+  assert.equal(result.testsPassed, 0);
+  assert.ok(result.failureSummary?.includes('failed'));
+});
+
+test('code evaluator catches infinite loops with time_limit', () => {
+  const infiniteLoop = `class Solution:
+    def solve(self, nums):
+        while True:
+            pass
+        return 0`;
+
+  const tests = [
+    { input: 'nums = [1, 2]', expectedOutput: '0' },
+  ];
+
+  const result = evaluateCodeSubmission({
+    language: 'python',
+    sourceCode: infiniteLoop,
+    tests,
+  });
+
+  assert.equal(result.status, 'time_limit');
+  assert.equal(result.testsPassed, 0);
+});
+
+test('complexity analyzer accurately detects Time & Space Big-O', () => {
+  // 1. O(N) Time, O(N) Space (Hash Map Two Sum)
+  const onePassHashMap = `class Solution:
+    def twoSum(self, nums, target):
+        seen = {}
+        for i, num in enumerate(nums):
+            if target - num in seen:
+                return [seen[target - num], i]
+            seen[num] = i
+        return []`;
+
+  const c1 = analyzeComplexity(onePassHashMap, 'python', 'O(n)', 'O(n)');
+  assert.equal(c1.detectedTimeComplexity, 'O(N)');
+  assert.equal(c1.detectedSpaceComplexity, 'O(N)');
+  assert.equal(c1.isOptimalTime, true);
+
+  // 2. O(N^2) Nested Loops Time
+  const nestedLoops = `class Solution:
+    def twoSum(self, nums, target):
+        for i in range(len(nums)):
+            for j in range(i + 1, len(nums)):
+                if nums[i] + nums[j] == target:
+                    return [i, j]
+        return []`;
+
+  const c2 = analyzeComplexity(nestedLoops, 'python', 'O(n)', 'O(1)');
+  assert.equal(c2.detectedTimeComplexity, 'O(N²)');
+  assert.equal(c2.isOptimalTime, false);
+  assert.ok(c2.timeComplexityFeedback.includes('nested loops'));
+
+  // 3. O(log N) Binary Search
+  const binarySearch = `class Solution:
+    def search(self, nums, target):
+        left, right = 0, len(nums) - 1
+        while left <= right:
+            mid = (left + right) // 2
+            if nums[mid] == target:
+                return mid
+            elif nums[mid] < target:
+                left = mid + 1
+            else:
+                right = mid - 1
+        return -1`;
+
+  const c3 = analyzeComplexity(binarySearch, 'python', 'O(log n)', 'O(1)');
+  assert.equal(c3.detectedTimeComplexity, 'O(LOGN)');
+  assert.equal(c3.isOptimalTime, true);
+
+  // 4. O(V + E) Graph Kahn's Algorithm
+  const graphTopo = `class Solution:
+    def canFinish(self, numCourses, prerequisites):
+        adj = [[] for _ in range(numCourses)]
+        indegree = [0] * numCourses
+        for dest, src in prerequisites:
+            adj[src].append(dest)
+            indegree[dest] += 1
+        return True`;
+
+  const c4 = analyzeComplexity(graphTopo, 'python', 'O(V + E)', 'O(V + E)');
+  assert.equal(c4.detectedTimeComplexity, 'O(V+E)');
+  assert.equal(c4.detectedSpaceComplexity, 'O(V+E)');
+});
+
+test('practice problem generator produces valid problems across DSA patterns', () => {
+  // Test generator for different topics
+  const topics = [
+    { name: 'Two Sum', topic: 'Arrays', expectedKey: 'two_sum' },
+    { name: 'Longest Substring', topic: 'Strings', expectedKey: 'sliding_window' },
+    { name: 'Valid Parentheses', topic: 'Stack', expectedKey: 'valid_parentheses' },
+    { name: 'Search Rotated', topic: 'Binary Search', expectedKey: 'binary_search' },
+    { name: 'Course Schedule', topic: 'Graphs', expectedKey: 'graphs' },
+    { name: 'Climbing Stairs', topic: 'Dynamic Programming', expectedKey: 'dynamic_programming' },
+    { name: 'Merge Intervals', topic: 'Intervals', expectedKey: 'intervals' },
+    { name: 'Single Number', topic: 'Bit Manipulation', expectedKey: 'bit_manipulation' },
+  ];
+
+  for (const t of topics) {
+    const key = matchTemplateKey(t.name, t.topic, '');
+    assert.equal(key, t.expectedKey);
+
+    const problem = generateDynamicPracticeProblem('rev-123', t);
+    assert.ok(problem.title.length > 0);
+    assert.ok(problem.statement.length > 0);
+    assert.ok(problem.starterCode.python);
+    assert.ok(problem.visibleTests.length >= 2);
+    assert.ok(problem.hiddenTests.length >= 3);
+    assert.ok(problem.expectedTimeComplexity);
+    assert.ok(problem.expectedSpaceComplexity);
+  }
+});

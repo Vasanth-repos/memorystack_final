@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -9,13 +10,17 @@ import {
   Text,
   TextInput,
   View,
-  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
-import { Eye, EyeOff, Sparkles, UserCheck, LogIn, UserPlus } from 'lucide-react-native';
+import { Eye, EyeOff, LogIn, ShieldCheck, Sparkles, UserCheck, UserPlus } from 'lucide-react-native';
 import { COLORS as C } from '../../constants/topics';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase';
-import { useStore } from '../../store/useStore';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import {
+  signInAsDemoGuest,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+} from '../../services/authService';
 
 export default function Login() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -24,18 +29,32 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const setUser = useStore(s => s.setUser);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
-  const handleGuestLogin = () => {
-    setUser({
-      id: 'demo-user',
-      email: 'student@memorystack.app',
-      name: 'Akash Sharma',
-    });
+  const handleGoogleLogin = async () => {
+    if (loading || googleLoading) return;
+    setGoogleLoading(true);
+    try {
+      const res = await signInWithGoogle();
+      if (res.cancelled) return;
+      if (!res.ok) {
+        Alert.alert('Google Sign-In', res.error || 'Could not complete Google sign-in.');
+        return;
+      }
+      router.replace('/(tabs)');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleGuestLogin = async () => {
+    if (loading || googleLoading) return;
+    await signInAsDemoGuest();
     router.replace('/(tabs)');
   };
 
   const handleAuth = async () => {
+    if (loading || googleLoading) return;
     const trimmedEmail = email.trim();
     const trimmedPass = password.trim();
     const trimmedName = fullName.trim();
@@ -51,72 +70,33 @@ export default function Login() {
     }
 
     setLoading(true);
+    try {
+      const res = isSignUp
+        ? await signUpWithEmail(trimmedName, trimmedEmail, trimmedPass)
+        : await signInWithEmail(trimmedEmail, trimmedPass);
 
-    if (isSupabaseConfigured) {
-      try {
-        if (isSignUp) {
-          const { data, error } = await supabase.auth.signUp({
-            email: trimmedEmail,
-            password: trimmedPass,
-            options: {
-              data: { full_name: trimmedName },
-            },
-          });
-          if (error) {
-            setLoading(false);
-            return Alert.alert('Sign Up Failed', error.message);
-          }
-          if (data.user) {
-            setUser({
-              id: data.user.id,
-              email: data.user.email || trimmedEmail,
-              name: trimmedName || trimmedEmail.split('@')[0],
-            });
-            Alert.alert('Account Created', 'Welcome to MemoryStack!');
-            router.replace('/(tabs)');
-          }
-        } else {
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email: trimmedEmail,
-            password: trimmedPass,
-          });
-          if (error) {
-            setLoading(false);
-            return Alert.alert('Sign In Failed', error.message);
-          }
-          if (data.user) {
-            setUser({
-              id: data.user.id,
-              email: data.user.email || trimmedEmail,
-              name: (data.user.user_metadata?.full_name as string) || trimmedEmail.split('@')[0],
-            });
-            router.replace('/(tabs)');
-          }
-        }
-      } catch (err) {
-        // Fallback to local session if network error
-        const localName = trimmedName || trimmedEmail.split('@')[0];
-        setUser({
-          id: `user-${Date.now()}`,
-          email: trimmedEmail,
-          name: localName,
-        });
-        router.replace('/(tabs)');
-      } finally {
-        setLoading(false);
+      if (!res.ok) {
+        return Alert.alert(isSignUp ? 'Sign Up Failed' : 'Sign In Failed', res.error || 'Try again.');
       }
-    } else {
-      // Local authenticated mode when backend is offline or keys not configured
-      const localName = trimmedName || (trimmedEmail.split('@')[0].charAt(0).toUpperCase() + trimmedEmail.split('@')[0].slice(1));
-      setUser({
-        id: `user-${Date.now()}`,
-        email: trimmedEmail,
-        name: localName,
-      });
-      setLoading(false);
+
+      if (res.needsEmailConfirmation) {
+        setIsSignUp(false);
+        return Alert.alert(
+          'Verify Your Email',
+          'We sent a confirmation link to your email. Confirm it, then sign in with your password or Google.'
+        );
+      }
+
+      if (isSignUp) {
+        Alert.alert('Account Created', 'Welcome to MemoryStack! Your personal revision stack is ready.');
+      }
       router.replace('/(tabs)');
+    } finally {
+      setLoading(false);
     }
   };
+
+  const anyBusy = loading || googleLoading;
 
   return (
     <KeyboardAvoidingView
@@ -140,6 +120,37 @@ export default function Login() {
 
         {/* Auth Card */}
         <View style={s.card}>
+          {/* Continue with Google (Primary One-Tap Account Selector) */}
+          <Pressable
+            style={[s.googleButton, anyBusy && { opacity: 0.75 }]}
+            onPress={handleGoogleLogin}
+            disabled={anyBusy}
+          >
+            {googleLoading ? (
+              <ActivityIndicator color="#0F172A" size="small" />
+            ) : (
+              <>
+                <View style={s.googleBadge}>
+                  <Text style={s.googleBadgeLetter}>G</Text>
+                </View>
+                <Text style={s.googleButtonText}>Continue with Google</Text>
+              </>
+            )}
+          </Pressable>
+
+          <View style={s.isolatedNote}>
+            <ShieldCheck size={14} color="#34D399" style={{ marginRight: 6 }} />
+            <Text style={s.isolatedNoteText}>
+              Each account has its own private cloud & isolated device cache
+            </Text>
+          </View>
+
+          <View style={s.dividerRow}>
+            <View style={s.dividerLine} />
+            <Text style={s.dividerText}>OR USE EMAIL</Text>
+            <View style={s.dividerLine} />
+          </View>
+
           {/* Segmented Tab Controls */}
           <View style={s.tabRow}>
             <Pressable
@@ -161,11 +172,10 @@ export default function Login() {
           <Text style={s.formTitle}>{isSignUp ? 'Join MemoryStack' : 'Welcome back'}</Text>
           <Text style={s.formSubtitle}>
             {isSignUp
-              ? 'Start retaining DSA patterns with spaced repetition.'
-              : 'Log in to review your revision queue today.'}
+              ? 'Create your personal account to keep your problems & revisions saved.'
+              : 'Sign in to load your saved DSA stack and today’s queue.'}
           </Text>
 
-          {/* Form Fields */}
           {isSignUp && (
             <View style={s.inputGroup}>
               <Text style={s.inputLabel}>FULL NAME</Text>
@@ -186,7 +196,7 @@ export default function Login() {
               style={s.input}
               value={email}
               onChangeText={setEmail}
-              placeholder="you@example.com"
+              placeholder="you@college.edu"
               placeholderTextColor="#94A3B8"
               autoCapitalize="none"
               keyboardType="email-address"
@@ -219,11 +229,10 @@ export default function Login() {
             </View>
           </View>
 
-          {/* Primary Action Button */}
           <Pressable
-            style={[s.primaryButton, loading && { opacity: 0.8 }]}
+            style={[s.primaryButton, anyBusy && { opacity: 0.8 }]}
             onPress={handleAuth}
-            disabled={loading}
+            disabled={anyBusy}
           >
             {loading ? (
               <ActivityIndicator color="#fff" size="small" />
@@ -236,14 +245,13 @@ export default function Login() {
 
           <View style={s.dividerRow}>
             <View style={s.dividerLine} />
-            <Text style={s.dividerText}>OR</Text>
+            <Text style={s.dividerText}>SANDBOX PREVIEW</Text>
             <View style={s.dividerLine} />
           </View>
 
-          {/* 1-Tap Instant Guest Demo Login */}
-          <Pressable style={s.guestButton} onPress={handleGuestLogin}>
+          <Pressable style={s.guestButton} onPress={handleGuestLogin} disabled={anyBusy}>
             <Sparkles size={18} color={C.primary} style={{ marginRight: 8 }} />
-            <Text style={s.guestButtonText}>⚡ Instant Demo (No password needed)</Text>
+            <Text style={s.guestButtonText}>⚡ Guest Demo (Offline sample data)</Text>
           </Pressable>
         </View>
 
@@ -252,8 +260,8 @@ export default function Login() {
           <UserCheck size={14} color="#64748B" style={{ marginRight: 6 }} />
           <Text style={s.footerText}>
             {isSupabaseConfigured
-              ? 'Cloud sync connected'
-              : 'Local storage active · Full features ready'}
+              ? 'Cloud sync & multi-user accounts active'
+              : 'Offline isolated accounts active (configure .env for cloud)'}
           </Text>
         </View>
       </ScrollView>
@@ -270,7 +278,7 @@ const s = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
-    paddingVertical: 48,
+    paddingVertical: 42,
   },
   orb: {
     position: 'absolute',
@@ -284,16 +292,16 @@ const s = StyleSheet.create({
   },
   brandWrap: {
     alignItems: 'center',
-    marginBottom: 28,
+    marginBottom: 24,
   },
   logoBadge: {
-    width: 58,
-    height: 58,
+    width: 56,
+    height: 56,
     borderRadius: 18,
     backgroundColor: C.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
     shadowColor: C.primary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4,
@@ -302,12 +310,12 @@ const s = StyleSheet.create({
   },
   logoBadgeText: {
     color: '#fff',
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '900',
     letterSpacing: -0.5,
   },
   appName: {
-    fontSize: 32,
+    fontSize: 30,
     fontWeight: '900',
     color: '#fff',
     letterSpacing: -0.8,
@@ -330,12 +338,57 @@ const s = StyleSheet.create({
     shadowRadius: 20,
     elevation: 10,
   },
+  googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    height: 52,
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  googleBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  googleBadgeLetter: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#2563EB',
+  },
+  googleButtonText: {
+    color: '#0F172A',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  isolatedNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  isolatedNoteText: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
   tabRow: {
     flexDirection: 'row',
     backgroundColor: '#0F172A',
     borderRadius: 14,
     padding: 4,
-    marginBottom: 20,
+    marginBottom: 18,
   },
   tabButton: {
     flex: 1,
@@ -357,7 +410,7 @@ const s = StyleSheet.create({
     color: '#fff',
   },
   formTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
     color: '#fff',
     marginBottom: 4,
@@ -365,11 +418,11 @@ const s = StyleSheet.create({
   formSubtitle: {
     fontSize: 12,
     color: '#94A3B8',
-    marginBottom: 20,
+    marginBottom: 16,
     lineHeight: 18,
   },
   inputGroup: {
-    marginBottom: 15,
+    marginBottom: 14,
   },
   inputLabel: {
     fontSize: 11,
@@ -379,7 +432,7 @@ const s = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    height: 52,
+    height: 50,
     backgroundColor: '#0F172A',
     borderWidth: 1,
     borderColor: '#334155',
@@ -395,17 +448,17 @@ const s = StyleSheet.create({
   eyeButton: {
     position: 'absolute',
     right: 14,
-    height: 52,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
   },
   primaryButton: {
     backgroundColor: C.primary,
     borderRadius: 14,
-    height: 54,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
+    marginTop: 6,
     shadowColor: C.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.35,
@@ -420,7 +473,7 @@ const s = StyleSheet.create({
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 18,
+    marginVertical: 16,
   },
   dividerLine: {
     flex: 1,
@@ -430,14 +483,15 @@ const s = StyleSheet.create({
   dividerText: {
     marginHorizontal: 12,
     color: '#64748B',
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
+    letterSpacing: 0.6,
   },
   guestButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 50,
+    height: 48,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#334155',
@@ -452,11 +506,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 24,
+    marginTop: 22,
   },
   footerText: {
     color: '#64748B',
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
   },
 });

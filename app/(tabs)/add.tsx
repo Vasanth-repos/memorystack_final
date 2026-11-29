@@ -17,6 +17,7 @@ import { PlatformSelector } from '../../components/problem-search/PlatformSelect
 import { ProblemAutocomplete } from '../../components/problem-search/ProblemAutocomplete';
 import { LanguageSelector } from '../../components/compiler/LanguageSelector';
 import { addSolvedProblem } from '../../services/problemSearchService';
+import { syncUserDataFromCloud } from '../../services/syncService';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { isDateOnly, todayInTimeZone } from '../../lib/dateOnly';
 import { useStore } from '../../store/useStore';
@@ -43,6 +44,8 @@ export default function Add() {
   const [loading, setLoading] = useState(false);
 
   const localAdd = useStore(s => s.addProblem);
+  const enqueuePendingSync = useStore(s => s.enqueuePendingSync);
+  const currentUser = useStore(s => s.user);
 
   const changePlatform = (v: Platform) => {
     setPlatform(v);
@@ -84,28 +87,48 @@ export default function Add() {
     const finalTime = time.trim() || undefined;
     const finalSpace = space.trim() || undefined;
 
+    const addPayload = {
+      catalogProblemId: selected?.id,
+      name: trimmedName,
+      platform,
+      difficulty,
+      topic: finalTopic,
+      subtopic: finalSubtopic,
+      pattern: finalPattern,
+      url: finalUrl,
+      solvedDate: date,
+      language,
+      sourceCode: finalSource,
+      explanation: finalExplanation,
+      timeComplexity: finalTime,
+      spaceComplexity: finalSpace,
+    };
+
     try {
-      if (isSupabaseConfigured) {
+      const canUseCloud = isSupabaseConfigured && currentUser && currentUser.provider !== 'guest';
+      if (canUseCloud && currentUser) {
         try {
-          await addSolvedProblem({
-            catalogProblemId: selected?.id,
+          const created = await addSolvedProblem(addPayload);
+          localAdd({
+            id: created.problemId,
             name: trimmedName,
             platform,
             difficulty,
+            url: finalUrl,
+            solvedDate: date,
             topic: finalTopic,
             subtopic: finalSubtopic,
             pattern: finalPattern,
-            url: finalUrl,
-            solvedDate: date,
             language,
             sourceCode: finalSource,
             explanation: finalExplanation,
             timeComplexity: finalTime,
             spaceComplexity: finalSpace,
           });
+          syncUserDataFromCloud(currentUser.id).catch(() => {});
         } catch {
-          // Fallback to local store if edge function fails
-          localAdd({
+          // Offline / college Wi-Fi fallback: save locally + queue for auto-sync
+          const addedLocal = localAdd({
             name: trimmedName,
             platform,
             difficulty,
@@ -119,6 +142,10 @@ export default function Add() {
             explanation: finalExplanation,
             timeComplexity: finalTime,
             spaceComplexity: finalSpace,
+          });
+          enqueuePendingSync({
+            kind: 'add_problem',
+            payload: { localProblemId: addedLocal.id, input: addPayload },
           });
         }
       } else {

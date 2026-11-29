@@ -1,8 +1,33 @@
 # Memory Stack secure backend configuration
 
-Deploy the database migration first, then deploy every function in this directory. Store every value below as a Supabase Edge Function secret; never place provider or judge secrets in the mobile app `.env` file.
+Follow these steps before distributing the college APK to 1,000+ concurrent users:
 
-## Recommended production configuration
+## 1. Database Migrations & Seed Order
+Run these SQL files in order in your Supabase SQL Editor (or `supabase db push`):
+1. `supabase/schema.sql`
+2. `supabase/migrations/20260803_compiler_revision_upgrade.sql`
+3. `supabase/migrations/20261130_multiuser_scale_and_google_auth.sql`
+4. `supabase/seed_problem_catalog.sql`
+5. `supabase/tests/compiler_revision_rls.sql` (verifies RLS policies, atomic RPCs, and nullable `source_code`)
+
+## 2. Enable Google OAuth in Supabase Auth
+1. In **Google Cloud Console -> APIs & Services -> Credentials**, create a **Web application** OAuth 2.0 Client ID.
+   - Add authorized redirect URI: `https://<YOUR_PROJECT_REF>.supabase.co/auth/v1/callback`
+2. In **Supabase Dashboard -> Authentication -> Providers -> Google**, enable Google and paste your Web Client ID and Client Secret.
+3. In **Supabase Dashboard -> Authentication -> URL Configuration -> Redirect URLs**, add:
+   - `memorystack://auth/callback`
+   - `memorystack://**`
+
+## 3. Configure `.env` Before Building APK
+Copy `.env.example` to `.env` (git-ignored) with your public project credentials:
+```text
+EXPO_PUBLIC_SUPABASE_URL=https://<YOUR_PROJECT_REF>.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY>
+EXPO_PUBLIC_APP_TIME_ZONE=Asia/Kolkata
+```
+
+## 4. Supabase Edge Function Secrets (Server-Side Only)
+Store every secret below using `supabase secrets set` (never place in `.env`):
 
 ```text
 AI_PROVIDER=kimi
@@ -28,4 +53,6 @@ CATALOG_SYNC_SECRET=<random long secret>
 APP_TIME_ZONE=Asia/Kolkata
 ```
 
-The app cannot complete AI generation or remote compilation until this backend is configured. This is intentional: code and keys never run on the phone, hidden tests are never sent to the app, and accepted revisions are completed through a protected database RPC.
+Notes:
+- For 1,000+ concurrent college users, ensure Supabase connection pooling (Supavisor transaction mode) is active and your Judge0 CE worker pool / AI tier is scaled for concurrent traffic.
+- API keys and hidden test cases never ship inside the mobile APK; verified completions execute via the protected `complete_verified_revision` database RPC.

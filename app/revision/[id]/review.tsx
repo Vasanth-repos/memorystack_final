@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ExternalLink } from 'lucide-react-native';
 import { Button, Pill, ui } from '../../../components/UI';
 import { RevisionProgressHeader } from '../../../components/revision/RevisionProgressHeader';
 import { PreviousSolutionCard } from '../../../components/revision/PreviousSolutionCard';
@@ -32,6 +31,22 @@ export default function Review() {
 
   const p = data.originalProblem;
 
+  const openUrlSafely = async (targetUrl: string) => {
+    try {
+      const normalized = /^https?:\/\//i.test(targetUrl.trim())
+        ? targetUrl.trim()
+        : `https://${targetUrl.trim()}`;
+      const supported = await Linking.canOpenURL(normalized);
+      if (supported) {
+        await Linking.openURL(normalized);
+      } else {
+        Alert.alert('Cannot open link', normalized);
+      }
+    } catch {
+      Alert.alert('Cannot open link', 'The problem URL is invalid or unavailable.');
+    }
+  };
+
   return (
     <ScrollView style={ui.screen} contentContainerStyle={ui.content}>
       <RevisionProgressHeader step={1} />
@@ -50,7 +65,7 @@ export default function Review() {
         <Button
           outline
           title="🔗 Open original problem on platform"
-          onPress={() => Linking.openURL(p.url!)}
+          onPress={() => openUrlSafely(p.url!)}
         />
       )}
 
