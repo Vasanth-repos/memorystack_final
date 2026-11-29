@@ -1,8 +1,18 @@
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-export function todayInTimeZone(
-  timeZone = process.env.EXPO_PUBLIC_APP_TIME_ZONE || 'Asia/Kolkata'
-): string {
+export function getDeviceTimeZone(): string {
+  try {
+    const envTz = process.env.EXPO_PUBLIC_APP_TIME_ZONE?.trim();
+    if (envTz) return envTz;
+    const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (resolved && typeof resolved === 'string') return resolved;
+  } catch {
+    // Fallback below
+  }
+  return 'Asia/Kolkata';
+}
+
+export function todayInTimeZone(timeZone = getDeviceTimeZone()): string {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone,

@@ -422,10 +422,21 @@ export const useStore = create<State>((set, get) => ({
     const mergedProblems = [...unsyncedProblems, ...payload.problems];
 
     const cloudRevIds = new Set(payload.revisions.map(r => r.id));
+    const localCompletedById = new Map(
+      current.revisions
+        .filter(r => r.status === 'completed')
+        .map(r => [r.id, r])
+    );
+    const mergedCloudRevisions = payload.revisions.map(r => {
+      if (r.status !== 'completed' && localCompletedById.has(r.id)) {
+        return localCompletedById.get(r.id)!;
+      }
+      return r;
+    });
     const unsyncedRevs = current.revisions.filter(
       r => pendingAddProblemIds.has(r.problem_id) && !cloudRevIds.has(r.id)
     );
-    const mergedRevisions = withOverdue([...unsyncedRevs, ...payload.revisions]);
+    const mergedRevisions = withOverdue([...unsyncedRevs, ...mergedCloudRevisions]);
 
     const mergedStrengths = payload.strengths.length > 0 ? payload.strengths : current.strengths;
 

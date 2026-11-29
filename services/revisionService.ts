@@ -235,7 +235,11 @@ export async function markRevisionReviewed(revisionId: string): Promise<{ review
 export async function getOrGeneratePracticeProblem(revisionId: string): Promise<PracticeProblem> {
   if (canCallAuthenticatedCloud()) {
     try {
-      const result = await invokeEdge<PracticeProblem>('generate-practice-problem', { revisionId });
+      const result = await invokeEdge<PracticeProblem>(
+        'generate-practice-problem',
+        { revisionId },
+        25000
+      );
       if (result && result.title) {
         return result;
       }

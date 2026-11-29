@@ -15,7 +15,7 @@ function canUseCloudCompiler(): boolean {
 export async function runSampleTests(input: RunCodeRequest): Promise<SubmissionResponse> {
   if (canUseCloudCompiler()) {
     try {
-      const res = await invokeEdge<SubmissionResponse>('run-code', input);
+      const res = await invokeEdge<SubmissionResponse>('run-code', input, 25000);
       if (res && res.submissionId) return res;
     } catch {
       // Fallback to local test execution engine
@@ -65,7 +65,7 @@ export async function submitSolution(input: RunCodeRequest): Promise<SubmissionR
 
   if (canUseCloudCompiler()) {
     try {
-      const res = await invokeEdge<SubmissionResponse>('submit-solution', input);
+      const res = await invokeEdge<SubmissionResponse>('submit-solution', input, 25000);
       if (res && res.submissionId) {
         if (res.status === 'accepted') {
           const score = res.score ?? 100;

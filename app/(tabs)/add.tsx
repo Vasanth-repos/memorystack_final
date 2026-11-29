@@ -127,7 +127,7 @@ export default function Add() {
           });
           syncUserDataFromCloud(currentUser.id).catch(() => {});
         } catch {
-          // Offline / college Wi-Fi fallback: save locally + queue for auto-sync
+          // Offline / unstable network fallback: save locally + queue for auto-sync
           const addedLocal = localAdd({
             name: trimmedName,
             platform,

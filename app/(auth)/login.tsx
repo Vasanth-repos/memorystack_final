@@ -192,15 +192,15 @@ export default function Login() {
 
           <View style={s.inputGroup}>
             <Text style={s.inputLabel}>EMAIL ADDRESS</Text>
-            <TextInput
-              style={s.input}
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@college.edu"
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
+              <TextInput
+                style={s.input}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                placeholderTextColor="#94A3B8"
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
           </View>
 
           <View style={s.inputGroup}>

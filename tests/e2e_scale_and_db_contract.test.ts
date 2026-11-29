@@ -31,8 +31,9 @@ test('1000+ user account and cache isolation has zero collisions and handles mal
   const draftKeys = new Set<string>();
   const revContextKeys = new Set<string>();
 
+  const domains = ['gmail.com', 'outlook.com', 'yahoo.com', 'proton.me'];
   for (let i = 0; i < 600; i++) {
-    const email = `Student.${i}@College.edu `;
+    const email = `Tester.${i}@${domains[i % domains.length]} `;
     const localUid = localUserIdFromEmail(email);
     const googleUid = `google-uuid-${i}`;
 
@@ -56,7 +57,7 @@ test('1000+ user account and cache isolation has zero collisions and handles mal
 
   // Crash safety for null/undefined/malformed user metadata and storage
   assert.equal(safeFirstName(undefined, undefined), 'Learner');
-  assert.equal(safeFirstName('', 'alice@college.edu'), 'alice');
+  assert.equal(safeFirstName('', 'alice@gmail.com'), 'alice');
   assert.equal(safeFirstName('  Kishore Kumar  ', null), 'Kishore');
   assert.equal(safeInitials(undefined, undefined), 'MS');
   assert.equal(safeInitials('Akash Sharma', 'a@b.com'), 'AS');
@@ -112,10 +113,15 @@ test('database schema, RLS, intervals, optional-code RPC, and Edge Functions mat
     `Expected SQL intervals to match ${expectedIntervalSql}`
   );
 
-  // Atomic rate limiter for 1000+ concurrent college users
+  // Atomic rate limiter for 1000+ concurrent public users
   assert.match(v3Migration, /check_and_increment_rate_limit/i);
   assert.match(v3Migration, /on conflict \(user_id, action, window_started_at\)/i);
   assert.match(rateLimitEdge, /check_and_increment_rate_limit/);
+
+  // Bounded Edge Function timeouts prevent infinite loading on slow cellular networks
+  const edgeFnSrc = fs.readFileSync(path.join(ROOT, 'lib/edgeFunctions.ts'), 'utf8');
+  assert.match(edgeFnSrc, /Promise\.race/);
+  assert.match(edgeFnSrc, /timeoutMs/);
 
   // Client sync service filters explicitly by user_id
   assert.match(syncServiceSrc, /\.from\('problems'\)\s*\.select\('\*'\)\s*\.eq\('user_id', userId\)/);
