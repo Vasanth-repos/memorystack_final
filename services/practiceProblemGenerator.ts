@@ -410,7 +410,16 @@ export function matchTemplateKey(name: string = '', topic: string = '', pattern:
   if (text.includes('parenthes') || text.includes('bracket') || text.includes('stack')) {
     return 'valid_parentheses';
   }
-  if (text.includes('window') || text.includes('substring') || text.includes('two pointer') || text.includes('water')) {
+  if (
+    text.includes('window') ||
+    text.includes('substring') ||
+    text.includes('two pointer') ||
+    text.includes('water') ||
+    text.includes('string') ||
+    text.includes('palindrome') ||
+    text.includes('anagram') ||
+    text.includes('zigzag')
+  ) {
     return 'sliding_window';
   }
   if (text.includes('binary search') || text.includes('rotated') || text.includes('search insert') || text.includes('bisect')) {
@@ -447,17 +456,6 @@ export function generateDynamicPracticeProblem(
   const templateFn = DSA_TEMPLATES[key] || DSA_TEMPLATES['two_sum'];
 
   const generated = templateFn(revisionId);
-
-  // If problem has custom topic/pattern, adjust titles and tags while maintaining verified tests
-  if (problemMeta?.topic && problemMeta.topic !== generated.topic) {
-    generated.topic = problemMeta.topic;
-  }
-  if (problemMeta?.pattern) {
-    generated.pattern = problemMeta.pattern;
-  }
-  if (problemMeta?.subtopic) {
-    generated.subtopic = problemMeta.subtopic;
-  }
 
   return {
     ...generated,

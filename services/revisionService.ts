@@ -4,17 +4,27 @@ import { todayInTimeZone } from '../lib/dateOnly';
 import { useStore } from '../store/useStore';
 import type { PracticeProblem, PreviousSolutionSnapshot, RevisionContext } from '../types/revision';
 import type { SupportedLanguage } from '../types/problem';
+import { getCachedRevisionContext } from './revisionCache';
 import {
   generateDynamicPracticeProblem,
   type PracticeProblemWithJudge,
 } from './practiceProblemGenerator';
 
-// In-memory cache scoped strictly by userId + id so switching users never leaks problems
+// In-memory caches scoped strictly by userId + id so switching users never leaks problems
 const practiceProblemCache = new Map<string, PracticeProblemWithJudge>();
+const revisionContextCache = new Map<string, RevisionContext>();
 const MAX_MEMORY_CACHE_ENTRIES = 200;
 
 export function clearRevisionMemoryCache(): void {
   practiceProblemCache.clear();
+  revisionContextCache.clear();
+}
+
+function cacheRevisionContextInMemory(userId: string, revisionId: string, ctx: RevisionContext) {
+  if (revisionContextCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
+    revisionContextCache.clear();
+  }
+  revisionContextCache.set(`${userId}:${revisionId}`, ctx);
 }
 
 function getActiveUserId(): string {
@@ -83,32 +93,17 @@ function getDemoPreviousSolution(
 export function buildLocalRevisionContext(revisionId: string): RevisionContext {
   const state = useStore.getState();
   const uid = state.user?.id || 'anonymous';
-  const rev =
-    state.revisions.find(r => r.id === revisionId) ||
-    state.revisions[0] || {
-      id: revisionId,
-      problem_id: 'p1',
-      user_id: uid,
-      revision_number: 1,
-      due_date: todayInTimeZone(),
-      status: 'pending' as const,
-    };
+  const cachedCtx = revisionContextCache.get(`${uid}:${revisionId}`);
 
-  const problem =
-    state.problems.find(p => p.id === rev.problem_id) ||
-    state.problems[0] || {
-      id: 'p1',
-      user_id: uid,
-      name: 'Two Sum',
-      platform: 'LeetCode',
-      difficulty: 'Easy' as const,
-      topic: 'Arrays',
-      subtopic: 'Hashing',
-      pattern: 'Complement Lookup',
-      url: 'https://leetcode.com/problems/two-sum/',
-      solved_date: todayInTimeZone(),
-      created_at: new Date().toISOString(),
-    };
+  const rev = state.revisions.find(r => r.id === revisionId);
+  const problem = rev ? state.problems.find(p => p.id === rev.problem_id) : undefined;
+
+  if (!rev || !problem) {
+    if (cachedCtx) {
+      return cachedCtx;
+    }
+    throw new Error('Revision not found. Please refresh your queue and try again.');
+  }
 
   let prevSolution: PreviousSolutionSnapshot | null = null;
 
@@ -128,7 +123,7 @@ export function buildLocalRevisionContext(revisionId: string): RevisionContext {
     prevSolution = getDemoPreviousSolution(problem.name, problem.topic, problem.pattern);
   }
 
-  return {
+  const context: RevisionContext = {
     revision: {
       id: rev.id,
       revisionNumber: rev.revision_number,
@@ -152,9 +147,47 @@ export function buildLocalRevisionContext(revisionId: string): RevisionContext {
     previousSolution: prevSolution,
     practiceProblemId: `practice-${rev.id}`,
   };
+
+  cacheRevisionContextInMemory(uid, revisionId, context);
+  return context;
 }
 
-export function buildLocalPracticeProblem(revisionId: string): PracticeProblemWithJudge {
+function resolveProblemMetaForRevision(
+  revisionId: string,
+  uid: string,
+  fallbackContext?: RevisionContext
+) {
+  const state = useStore.getState();
+  const rev = state.revisions.find(r => r.id === revisionId);
+  const storeProblem = rev ? state.problems.find(p => p.id === rev.problem_id) : undefined;
+  if (storeProblem) {
+    return {
+      name: storeProblem.name,
+      topic: storeProblem.topic,
+      subtopic: storeProblem.subtopic,
+      pattern: storeProblem.pattern,
+      difficulty: storeProblem.difficulty,
+    };
+  }
+
+  const ctx = revisionContextCache.get(`${uid}:${revisionId}`) ?? fallbackContext;
+  if (ctx?.originalProblem) {
+    return {
+      name: ctx.originalProblem.name,
+      topic: ctx.originalProblem.topic ?? undefined,
+      subtopic: ctx.originalProblem.subtopic ?? undefined,
+      pattern: ctx.originalProblem.pattern ?? undefined,
+      difficulty: ctx.originalProblem.difficulty ?? undefined,
+    };
+  }
+
+  return undefined;
+}
+
+export function buildLocalPracticeProblem(
+  revisionId: string,
+  fallbackContext?: RevisionContext
+): PracticeProblemWithJudge {
   const uid = getActiveUserId();
   const cacheKey = `${uid}:${revisionId}`;
   const cached = practiceProblemCache.get(cacheKey);
@@ -162,26 +195,12 @@ export function buildLocalPracticeProblem(revisionId: string): PracticeProblemWi
     return cached;
   }
 
-  const state = useStore.getState();
-  const rev = state.revisions.find(r => r.id === revisionId) || state.revisions[0];
-  const problem =
-    state.problems.find(p => p.id === rev?.problem_id) ||
-    state.problems[0] || {
-      name: 'Two Sum',
-      topic: 'Arrays',
-      subtopic: 'Hashing',
-      pattern: 'Complement Lookup',
-      difficulty: 'Easy' as const,
-    };
+  const problemMeta = resolveProblemMetaForRevision(revisionId, uid, fallbackContext);
+  if (!problemMeta) {
+    throw new Error('Could not find the problem for this revision. Please return to the queue and try again.');
+  }
 
-  const generated = generateDynamicPracticeProblem(revisionId, {
-    name: problem.name,
-    topic: problem.topic,
-    subtopic: problem.subtopic,
-    pattern: problem.pattern,
-    difficulty: problem.difficulty,
-  });
-
+  const generated = generateDynamicPracticeProblem(revisionId, problemMeta);
   cachePracticeProblem(uid, revisionId, generated);
   return generated;
 }
@@ -201,10 +220,12 @@ export function getPracticeProblemJudgeData(
 }
 
 export async function getRevisionContext(revisionId: string): Promise<RevisionContext> {
+  const uid = getActiveUserId();
   if (canCallAuthenticatedCloud()) {
     try {
       const result = await invokeEdge<RevisionContext>('get-revision-context', { revisionId });
       if (result && result.revision) {
+        cacheRevisionContextInMemory(uid, revisionId, result);
         return result;
       }
     } catch {
@@ -248,5 +269,7 @@ export async function getOrGeneratePracticeProblem(revisionId: string): Promise<
     }
   }
 
-  return buildLocalPracticeProblem(revisionId);
+  const uid = getActiveUserId();
+  const cachedCtx = await getCachedRevisionContext(revisionId, uid);
+  return buildLocalPracticeProblem(revisionId, cachedCtx);
 }

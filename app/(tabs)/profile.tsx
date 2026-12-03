@@ -99,9 +99,17 @@ export default function Profile() {
       <View style={ui.card}>
         <Text style={ui.label}>OVERALL MEMORY STRENGTH</Text>
         <View style={ui.between}>
-          <Text style={s.big}>{overall}%</Text>
+          <Text style={s.big}>{topics.length > 0 ? `${overall}%` : '—'}</Text>
           <Pill
-            text={overall >= 80 ? 'Strong' : overall >= 60 ? 'Growing' : 'Start revising'}
+            text={
+              topics.length === 0
+                ? 'No problems yet'
+                : overall >= 80
+                  ? 'Strong'
+                  : overall >= 60
+                    ? 'Growing'
+                    : 'Start revising'
+            }
             tone={overall >= 80 ? 'green' : 'purple'}
           />
         </View>

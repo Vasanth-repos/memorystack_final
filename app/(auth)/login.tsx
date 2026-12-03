@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { Eye, EyeOff, LogIn, ShieldCheck, Sparkles, UserCheck, UserPlus } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS as C } from '../../constants/topics';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
@@ -97,13 +98,20 @@ export default function Login() {
   };
 
   const anyBusy = loading || googleLoading;
+  const insets = useSafeAreaInsets();
 
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={s.screen}
     >
-      <ScrollView contentContainerStyle={s.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[
+          s.scrollContent,
+          { paddingTop: Math.max(insets.top, 20), paddingBottom: Math.max(insets.bottom, 24) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Background Ambient Glow */}
         <View style={s.orb} />
 

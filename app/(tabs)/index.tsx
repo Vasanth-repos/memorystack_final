@@ -42,9 +42,12 @@ export default function Home() {
     r => r.status === 'completed' && r.completed_date === today
   ).length;
 
-  const strength = strengths.length
-    ? Math.round(strengths.reduce((a, x) => a + x.strength_score, 0) / strengths.length)
-    : 74;
+  const hasProblems = problems.length > 0;
+  const strength = !hasProblems
+    ? null
+    : strengths.length
+      ? Math.round(strengths.reduce((a, x) => a + x.strength_score, 0) / strengths.length)
+      : 0;
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -99,9 +102,9 @@ export default function Home() {
 
       <View style={s.metrics}>
         <View style={s.metric}>
-          <Text style={s.metricValue}>{strength}%</Text>
+          <Text style={s.metricValue}>{strength !== null ? `${strength}%` : '—'}</Text>
           <Text style={s.metricLabel}>Memory strength</Text>
-          <Progress value={strength} />
+          <Progress value={strength ?? 0} />
         </View>
         <View style={s.metric}>
           <Text style={s.metricValue}>{completed}</Text>
