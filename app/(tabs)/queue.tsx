@@ -7,6 +7,7 @@ import { useThemeColors } from '../../constants/theme';
 import { deleteProblemFromStack } from '../../services/problemSearchService';
 import { useStore } from '../../store/useStore';
 import { todayInTimeZone } from '../../lib/dateOnly';
+import { selectActiveRevisionsPerProblem } from '../../lib/spacedRepetition';
 import type { Problem } from '../../types';
 
 export default function Queue() {
@@ -16,19 +17,22 @@ export default function Queue() {
   const { C: T } = useThemeColors();
   const today = todayInTimeZone();
 
-  const list = useMemo(
-    () =>
-      revisions
-        .filter(r =>
-          filter === 'All' || filter === 'Due'
-            ? filter === 'All' || (r.status !== 'completed' && r.due_date <= today)
-            : filter === 'Overdue'
-              ? r.status === 'overdue'
-              : r.status === 'completed'
-        )
-        .sort((a, b) => a.due_date.localeCompare(b.due_date)),
-    [revisions, filter, today]
-  );
+  const list = useMemo(() => {
+    if (filter === 'Completed') {
+      return revisions
+        .filter(r => r.status === 'completed')
+        .sort((a, b) => (b.completed_date || b.due_date).localeCompare(a.completed_date || a.due_date));
+    }
+
+    const activePerProblem = selectActiveRevisionsPerProblem(revisions);
+    return activePerProblem
+      .filter(r => {
+        if (filter === 'All') return true;
+        if (filter === 'Due') return r.due_date <= today;
+        return r.status === 'overdue' || r.due_date < today;
+      })
+      .sort((a, b) => a.due_date.localeCompare(b.due_date));
+  }, [revisions, filter, today]);
 
   const confirmDelete = (problem: Problem) => {
     Alert.alert(

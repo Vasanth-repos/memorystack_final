@@ -8,6 +8,7 @@ import { ProblemCard } from '../../components/ProblemCard';
 import { COLORS as C } from '../../constants/topics';
 import { useThemeColors } from '../../constants/theme';
 import { todayInTimeZone } from '../../lib/dateOnly';
+import { selectActiveRevisionsPerProblem } from '../../lib/spacedRepetition';
 import { cacheQueue } from '../../lib/offline';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { safeFirstName } from '../../lib/userStorageKeys';
@@ -29,8 +30,8 @@ export default function Home() {
   const today = todayInTimeZone();
   const due = useMemo(
     () =>
-      revisions
-        .filter(r => r.status !== 'completed' && r.due_date <= today)
+      selectActiveRevisionsPerProblem(revisions)
+        .filter(r => r.due_date <= today)
         .sort((a, b) => a.due_date.localeCompare(b.due_date)),
     [revisions, today]
   );

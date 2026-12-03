@@ -8,6 +8,7 @@ import { isDateOnly } from '../lib/dateOnly.ts';
 import { isDraftFresh, DRAFT_TTL_MS } from '../lib/draftExpiry.ts';
 import { mapCatalogRow } from '../lib/problemMapping.ts';
 import { createDebouncer } from '../lib/debounce.ts';
+import { selectActiveRevisionsPerProblem } from '../lib/spacedRepetition.ts';
 
 test('output checkers are deterministic', () => {
   assert.equal(checkOutput('1\n', '1', 'exact'), false);
@@ -53,4 +54,21 @@ test('debouncer only invokes latest value', async () => {
   d.invoke('b');
   await new Promise(r => setTimeout(r, 25));
   assert.deepEqual(seen, ['b']);
+});
+
+test('selectActiveRevisionsPerProblem keeps only the immediate next uncompleted revision per problem', () => {
+  const revisions = [
+    { id: 'p1-r1', problem_id: 'p1', user_id: 'u1', revision_number: 1, due_date: '2026-11-20', status: 'completed' as const },
+    { id: 'p1-r2', problem_id: 'p1', user_id: 'u1', revision_number: 2, due_date: '2026-11-21', status: 'overdue' as const },
+    { id: 'p1-r3', problem_id: 'p1', user_id: 'u1', revision_number: 3, due_date: '2026-11-23', status: 'overdue' as const },
+    { id: 'p1-r4', problem_id: 'p1', user_id: 'u1', revision_number: 4, due_date: '2026-12-10', status: 'pending' as const },
+    { id: 'p2-r1', problem_id: 'p2', user_id: 'u1', revision_number: 1, due_date: '2026-12-03', status: 'pending' as const },
+    { id: 'p2-r2', problem_id: 'p2', user_id: 'u1', revision_number: 2, due_date: '2026-12-04', status: 'pending' as const },
+  ];
+
+  const active = selectActiveRevisionsPerProblem(revisions);
+  assert.deepEqual(
+    active.map(r => r.id),
+    ['p1-r2', 'p2-r1']
+  );
 });
