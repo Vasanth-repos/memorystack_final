@@ -59,9 +59,18 @@ export async function flushPendingSync(userId: string): Promise<void> {
  * Pulls the authenticated user's isolated rows from Supabase (enforced by both RLS and explicit user_id filter).
  * Re-attaches latest solution snapshot code/complexity onto each Problem object.
  */
-export async function syncUserDataFromCloud(userId: string): Promise<void> {
+export async function syncUserDataFromCloud(
+  userId: string,
+  options?: { force?: boolean }
+): Promise<void> {
   if (!isSupabaseConfigured || !userId || userId === 'demo-user') return;
-  if (inFlightSync) return inFlightSync;
+  if (inFlightSync) {
+    if (options?.force) {
+      await inFlightSync.catch(() => {});
+    } else {
+      return inFlightSync;
+    }
+  }
 
   const run = (async () => {
     const store = useStore.getState();

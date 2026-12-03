@@ -242,7 +242,7 @@ export async function appendSyncedLeetCodeProblems(
   }
 
   if (syncedCloudAny && currentUser) {
-    await syncUserDataFromCloud(currentUser.id).catch(() => {});
+    await syncUserDataFromCloud(currentUser.id, { force: true }).catch(() => {});
   }
 
   return { added, queued };

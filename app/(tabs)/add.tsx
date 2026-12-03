@@ -128,7 +128,7 @@ export default function Add() {
             timeComplexity: finalTime,
             spaceComplexity: finalSpace,
           });
-          await syncUserDataFromCloud(currentUser.id).catch(() => {});
+          await syncUserDataFromCloud(currentUser.id, { force: true }).catch(() => {});
         } catch {
           // Offline / unstable network fallback: save locally + queue for auto-sync
           const addedLocal = localAdd({

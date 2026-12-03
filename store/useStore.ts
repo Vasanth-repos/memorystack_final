@@ -497,7 +497,7 @@ export const useStore = create<State>((set, get) => ({
 
     set(s => ({
       problems: [p, ...s.problems],
-      revisions: [...generateRevisionSchedule(p.id, u.id, input.solvedDate), ...s.revisions],
+      revisions: [...withOverdue(generateRevisionSchedule(p.id, u.id, input.solvedDate)), ...s.revisions],
     }));
     persist(get);
     return p;
