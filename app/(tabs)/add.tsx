@@ -13,6 +13,7 @@ import {
 import { router } from 'expo-router';
 import { ChevronDown, ChevronUp, Code2, Link2, Sparkles, Check } from 'lucide-react-native';
 import { Button, ui } from '../../components/UI';
+import { LeetCodeSyncCard } from '../../components/leetcode/LeetCodeSyncCard';
 import { PlatformSelector } from '../../components/problem-search/PlatformSelector';
 import { ProblemAutocomplete } from '../../components/problem-search/ProblemAutocomplete';
 import { LanguageSelector } from '../../components/compiler/LanguageSelector';
@@ -194,6 +195,9 @@ export default function Add() {
         <Text style={ui.subtitle}>
           Save DSA problems to retain them forever with spaced repetition.
         </Text>
+
+        {/* Optional LeetCode Sync */}
+        <LeetCodeSyncCard onSynced={() => router.replace('/(tabs)/queue')} />
 
         {/* Platform Picker */}
         <Text style={ui.label}>PLATFORM</Text>

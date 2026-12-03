@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Bell, LogOut, Moon, RefreshCw, RotateCcw } from 'lucide-react-native';
+import { LeetCodeSyncCard } from '../../components/leetcode/LeetCodeSyncCard';
 import { Pill, Progress, ui } from '../../components/UI';
 import { COLORS as C } from '../../constants/topics';
 import { todayInTimeZone } from '../../lib/dateOnly';
@@ -147,6 +148,7 @@ export default function Profile() {
       )}
 
       <Text style={s.section}>Preferences & Sync</Text>
+      <LeetCodeSyncCard />
       <Pressable style={s.setting} onPress={handleManualSync}>
         <RefreshCw color={C.primary} size={20} />
         <View style={{ flex: 1 }}>

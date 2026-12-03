@@ -1,0 +1,197 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  enrichAndFilterSubmissions,
+  extractLeetCodeSlug,
+  mapLeetCodeLanguage,
+  timestampToLocalDate,
+  type LeetCodeSyncCandidate,
+  type RawLeetCodeSubmission,
+} from '../lib/leetcodeSyncHelpers';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { useStore } from '../store/useStore';
+import type { AddSolvedProblemInput } from '../types/problem';
+import { addSolvedProblem } from './problemSearchService';
+import { syncUserDataFromCloud } from './syncService';
+
+export {
+  enrichAndFilterSubmissions,
+  extractLeetCodeSlug,
+  mapLeetCodeLanguage,
+  timestampToLocalDate,
+  type LeetCodeSyncCandidate,
+  type RawLeetCodeSubmission,
+};
+
+const LEETCODE_GRAPHQL_URL = 'https://leetcode.com/graphql';
+const USERNAME_STORAGE_PREFIX = 'ms_leetcode_username_v1:';
+
+export async function getSavedLeetCodeUsername(userId: string): Promise<string> {
+  try {
+    const val = await AsyncStorage.getItem(`${USERNAME_STORAGE_PREFIX}${userId || 'anonymous'}`);
+    return val?.trim() || '';
+  } catch {
+    return '';
+  }
+}
+
+export async function saveLeetCodeUsername(userId: string, username: string): Promise<void> {
+  const clean = username.trim();
+  const key = `${USERNAME_STORAGE_PREFIX}${userId || 'anonymous'}`;
+  try {
+    if (!clean) {
+      await AsyncStorage.removeItem(key);
+    } else {
+      await AsyncStorage.setItem(key, clean);
+    }
+  } catch {
+    // Non-fatal storage error
+  }
+}
+
+export async function fetchRecentLeetCodeSubmissions(
+  username: string,
+  limit = 20
+): Promise<RawLeetCodeSubmission[]> {
+  const cleanUsername = username.trim();
+  if (!cleanUsername) {
+    throw new Error('Please enter your public LeetCode username.');
+  }
+
+  const query = `
+    query recentAcSubmissions($username: String!, $limit: Int!) {
+      recentAcSubmissionList(username: $username, limit: $limit) {
+        id
+        title
+        titleSlug
+        timestamp
+        lang
+      }
+    }
+  `;
+
+  const response = await fetch(LEETCODE_GRAPHQL_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Referer: 'https://leetcode.com',
+    },
+    body: JSON.stringify({
+      query,
+      variables: { username: cleanUsername, limit },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`LeetCode returned HTTP ${response.status}. Please try again.`);
+  }
+
+  const payload = (await response.json()) as {
+    data?: { recentAcSubmissionList?: RawLeetCodeSubmission[] | null };
+    errors?: Array<{ message?: string }>;
+  };
+
+  if (payload.errors && payload.errors.length > 0) {
+    throw new Error(payload.errors[0]?.message || 'Could not fetch submissions from LeetCode.');
+  }
+
+  const list = payload.data?.recentAcSubmissionList;
+  if (!Array.isArray(list)) {
+    throw new Error(`No public submissions found for "${cleanUsername}". Check the username and try again.`);
+  }
+
+  return list;
+}
+
+export async function fetchNewLeetCodeProblems(username: string): Promise<{
+  candidates: LeetCodeSyncCandidate[];
+  totalFetched: number;
+}> {
+  const submissions = await fetchRecentLeetCodeSubmissions(username, 20);
+  const existingProblems = useStore.getState().problems;
+  const candidates = enrichAndFilterSubmissions(submissions, existingProblems);
+  return { candidates, totalFetched: submissions.length };
+}
+
+export async function appendSyncedLeetCodeProblems(
+  items: LeetCodeSyncCandidate[]
+): Promise<{ added: number; queued: number }> {
+  if (items.length === 0) return { added: 0, queued: 0 };
+
+  const store = useStore.getState();
+  const currentUser = store.user;
+  const canUseCloud = isSupabaseConfigured && Boolean(currentUser) && currentUser?.provider !== 'guest';
+
+  let added = 0;
+  let queued = 0;
+  let syncedCloudAny = false;
+
+  for (const item of items) {
+    const addPayload: AddSolvedProblemInput = {
+      catalogProblemId: item.catalogProblemId,
+      name: item.title,
+      platform: 'LeetCode',
+      difficulty: item.difficulty,
+      topic: item.topic,
+      subtopic: item.subtopic,
+      pattern: 'Standard Pattern',
+      url: item.url,
+      solvedDate: item.solvedDate,
+      language: item.language,
+    };
+
+    if (canUseCloud && currentUser) {
+      try {
+        const created = await addSolvedProblem(addPayload);
+        store.addProblem({
+          id: created.problemId,
+          name: addPayload.name,
+          platform: 'LeetCode',
+          difficulty: addPayload.difficulty,
+          url: addPayload.url,
+          solvedDate: addPayload.solvedDate,
+          topic: addPayload.topic,
+          subtopic: addPayload.subtopic,
+          pattern: addPayload.pattern,
+          language: addPayload.language,
+        });
+        syncedCloudAny = true;
+      } catch {
+        const addedLocal = store.addProblem({
+          name: addPayload.name,
+          platform: 'LeetCode',
+          difficulty: addPayload.difficulty,
+          url: addPayload.url,
+          solvedDate: addPayload.solvedDate,
+          topic: addPayload.topic,
+          subtopic: addPayload.subtopic,
+          pattern: addPayload.pattern,
+          language: addPayload.language,
+        });
+        store.enqueuePendingSync({
+          kind: 'add_problem',
+          payload: { localProblemId: addedLocal.id, input: addPayload },
+        });
+        queued += 1;
+      }
+    } else {
+      store.addProblem({
+        name: addPayload.name,
+        platform: 'LeetCode',
+        difficulty: addPayload.difficulty,
+        url: addPayload.url,
+        solvedDate: addPayload.solvedDate,
+        topic: addPayload.topic,
+        subtopic: addPayload.subtopic,
+        pattern: addPayload.pattern,
+        language: addPayload.language,
+      });
+    }
+    added += 1;
+  }
+
+  if (syncedCloudAny && currentUser) {
+    await syncUserDataFromCloud(currentUser.id).catch(() => {});
+  }
+
+  return { added, queued };
+}
