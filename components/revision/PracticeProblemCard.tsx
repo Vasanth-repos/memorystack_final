@@ -12,6 +12,12 @@ export function PracticeProblemCard({ problem }: { problem: PracticeProblem }) {
 
   return (
     <View style={s.container}>
+      {problem.basedOnProblem ? (
+        <View style={{ marginBottom: 8 }}>
+          <Pill text={`PRACTICE FOR: ${problem.basedOnProblem.toUpperCase()}`} tone="purple" />
+        </View>
+      ) : null}
+
       {/* Title and Difficulty */}
       <View style={s.header}>
         <Text style={[s.title, { color: T.ink }]}>{problem.title}</Text>

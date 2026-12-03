@@ -179,10 +179,13 @@ test('practice problem generator produces valid problems across DSA patterns', (
     { name: 'Climbing Stairs', topic: 'Dynamic Programming', expectedKey: 'dynamic_programming' },
     { name: 'Merge Intervals', topic: 'Intervals', expectedKey: 'intervals' },
     { name: 'Single Number', topic: 'Bit Manipulation', expectedKey: 'bit_manipulation' },
+    { name: 'Permutations', topic: 'Array', subtopic: 'Backtracking', expectedKey: 'backtracking' },
+    { name: 'Maximum Level Sum of a Binary Tree', topic: 'Tree', expectedKey: 'trees' },
+    { name: 'Merge Two Sorted Lists', topic: 'Linked List', expectedKey: 'linked_list' },
   ];
 
   for (const t of topics) {
-    const key = matchTemplateKey(t.name, t.topic, '');
+    const key = matchTemplateKey(t.name, t.topic, '', (t as { subtopic?: string }).subtopic ?? '');
     assert.equal(key, t.expectedKey);
 
     const problem = generateDynamicPracticeProblem('rev-123', t);

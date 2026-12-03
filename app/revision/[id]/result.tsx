@@ -9,6 +9,7 @@ import { ErrorState } from '../../../components/common/ErrorState';
 import { useRevisionContext } from '../../../hooks/useRevisionContext';
 import { clearDrafts } from '../../../services/draftService';
 import { COLORS as C } from '../../../constants/topics';
+import { useThemeColors } from '../../../constants/theme';
 import { useStore } from '../../../store/useStore';
 
 export default function Result() {
@@ -19,6 +20,7 @@ export default function Result() {
   }>();
   const userId = useStore(s => s.user?.id || 'anonymous');
   const { data, loading, error, retry } = useRevisionContext(id);
+  const { C: T } = useThemeColors();
 
   useEffect(() => {
     if (data?.revision.verificationStatus === 'passed') {
@@ -31,7 +33,7 @@ export default function Result() {
 
   if (data.revision.verificationStatus !== 'passed' || data.revision.status !== 'completed') {
     return (
-      <View style={s.wrap}>
+      <View style={[s.wrap, { backgroundColor: T.bg }]}>
         <ErrorState message="This revision has not passed hidden deterministic verification." />
         <View style={{ marginTop: 20, width: '100%' }}>
           <Button title="Return to compiler" onPress={() => router.replace(`/revision/${id}/compiler`)} />
@@ -45,43 +47,43 @@ export default function Result() {
   const detSpace = spaceComplexity || 'O(1)';
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={s.container}>
+    <ScrollView style={[ui.screen, { backgroundColor: T.bg }]} contentContainerStyle={[s.container, { backgroundColor: T.bg }]}>
       <RevisionProgressHeader step={4} />
 
       <View style={s.celebrateBox}>
-        <CheckCircle2 size={58} color={C.success} />
-        <Text style={s.title}>Revision Verified!</Text>
-        <Text style={s.score}>{score}/100</Text>
+        <CheckCircle2 size={58} color={T.success} />
+        <Text style={[s.title, { color: T.ink }]}>Revision Verified!</Text>
+        <Text style={[s.score, { color: T.ink }]}>{score}/100</Text>
         <Pill text="ALL HIDDEN TESTS PASSED" tone="green" />
       </View>
 
-      <Text style={s.body}>
+      <Text style={[s.body, { color: T.muted }]}>
         Deterministic hidden test cases passed. Your verified solution and complexity profile have been recorded to your memory retention graph.
       </Text>
 
       {/* Complexity Verification Card */}
-      <View style={s.verifiedComplexityCard}>
+      <View style={[s.verifiedComplexityCard, { backgroundColor: T.card, borderColor: T.line }]}>
         <View style={s.complexityRow}>
-          <View style={s.metricItem}>
+          <View style={[s.metricItem, { backgroundColor: T.bg }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              <Cpu size={14} color={C.primary} style={{ marginRight: 5 }} />
-              <Text style={s.metricLabel}>Time Complexity</Text>
+              <Cpu size={14} color={T.primary} style={{ marginRight: 5 }} />
+              <Text style={[s.metricLabel, { color: T.muted }]}>Time Complexity</Text>
             </View>
-            <Text style={s.metricValue}>{detTime}</Text>
+            <Text style={[s.metricValue, { color: T.ink }]}>{detTime}</Text>
           </View>
 
-          <View style={s.metricItem}>
+          <View style={[s.metricItem, { backgroundColor: T.bg }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              <HardDrive size={14} color={C.primary} style={{ marginRight: 5 }} />
-              <Text style={s.metricLabel}>Space Complexity</Text>
+              <HardDrive size={14} color={T.primary} style={{ marginRight: 5 }} />
+              <Text style={[s.metricLabel, { color: T.muted }]}>Space Complexity</Text>
             </View>
-            <Text style={s.metricValue}>{detSpace}</Text>
+            <Text style={[s.metricValue, { color: T.ink }]}>{detSpace}</Text>
           </View>
         </View>
       </View>
 
       <View style={s.full}>
-        <Progress value={score} color={C.success} />
+        <Progress value={score} color={T.success} />
         <View style={{ marginTop: 24 }}>
           <Button title="Back to revision queue" onPress={() => router.replace('/(tabs)/queue')} />
         </View>

@@ -368,6 +368,8 @@ export function transpilePythonToExecutable(source: string): {
           '$1.sort((__a, __b) => { const $2 = __a; const __va = ($3); return (() => { const $2 = __b; return __va - ($3); })(); })'
         )
         .replace(/([a-zA-Z0-9_]+)\.sort\(\s*\)/g, '$1.sort((__a, __b) => __a - __b)')
+        .replace(/([a-zA-Z0-9_]+)\[:\]/g, '$1.slice()')
+        .replace(/\blist\(([^()]+)\)/g, 'Array.from($1)')
         .replace(/\.pop\(\s*0\s*\)/g, '.shift()')
         .replace(/([a-zA-Z0-9_]+)\[-(\d+)\]/g, '$1[$1.length - $2]');
 

@@ -140,6 +140,9 @@ test('all 8 practice templates expose empty starter stubs (no solution leaks) an
     { name: 'Course Schedule', topic: 'Graphs' },
     { name: 'Merge Intervals', topic: 'Intervals' },
     { name: 'Single Number', topic: 'Bit Manipulation' },
+    { name: 'Permutations', topic: 'Array', subtopic: 'Backtracking' },
+    { name: 'Binary Tree Level Order', topic: 'Tree' },
+    { name: 'Merge Two Sorted Lists', topic: 'Linked List' },
   ];
 
   for (const meta of templates) {

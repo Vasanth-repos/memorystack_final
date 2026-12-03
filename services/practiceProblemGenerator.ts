@@ -399,14 +399,192 @@ const DSA_TEMPLATES: Record<string, (revisionId: string) => PracticeProblemWithJ
       java: '',
     },
   }),
+
+  // 9. Backtracking - Permutations
+  'backtracking': (revisionId: string) => ({
+    id: `practice-${revisionId}`,
+    revisionId,
+    title: 'Generate All Array Permutations',
+    statement:
+      'Given an array nums of distinct integers, return all possible permutations in lexicographic backtracking order. You must explore choices recursively using a visited tracker and backtrack after each branch.',
+    difficulty: 'Medium',
+    topic: 'Backtracking',
+    subtopic: 'Permutations',
+    pattern: 'Decision Tree DFS',
+    inputFormat: 'nums = [1, 2, 3]',
+    outputFormat: '[[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]',
+    constraints: [
+      '1 <= nums.length <= 6',
+      '-10 <= nums[i] <= 10',
+      'All integers of nums are unique.',
+    ],
+    examples: [
+      {
+        input: 'nums = [1, 2, 3]',
+        output: '[[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]',
+        explanation: 'All 3! = 6 permutations generated in DFS order.',
+      },
+      {
+        input: 'nums = [0, 1]',
+        output: '[[0, 1], [1, 0]]',
+        explanation: 'All 2! = 2 permutations.',
+      },
+      {
+        input: 'nums = [1]',
+        output: '[[1]]',
+        explanation: 'Single element has 1 permutation.',
+      },
+    ],
+    expectedTimeComplexity: 'O(n!)',
+    expectedSpaceComplexity: 'O(n)',
+    starterCode: {
+      python: `class Solution:\n    def permute(self, nums: list[int]) -> list[list[int]]:\n        # Write your code here\n        return []`,
+      cpp: `#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    vector<vector<int>> permute(vector<int>& nums) {\n        // Write your code here\n        return {};\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public List<List<Integer>> permute(int[] nums) {\n        // Write your code here\n        return new ArrayList<>();\n    }\n}`,
+    },
+    allowedLanguages: ['python', 'cpp', 'java'],
+    visibleTests: [
+      {
+        input: 'nums = [1, 2, 3]',
+        expectedOutput: '[[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]',
+      },
+      { input: 'nums = [0, 1]', expectedOutput: '[[0, 1], [1, 0]]' },
+      { input: 'nums = [1]', expectedOutput: '[[1]]' },
+    ],
+    hiddenTests: [
+      { input: 'nums = [5]', expectedOutput: '[[5]]' },
+      { input: 'nums = [2, 4]', expectedOutput: '[[2, 4], [4, 2]]' },
+      { input: 'nums = [-1, 0, 1]', expectedOutput: '[[-1, 0, 1], [-1, 1, 0], [0, -1, 1], [0, 1, -1], [1, -1, 0], [1, 0, -1]]' },
+    ],
+    referenceSolutions: {
+      python: `class Solution:\n    def permute(self, nums: list[int]) -> list[list[int]]:\n        res = []\n        used = [False] * len(nums)\n        path = []\n        def backtrack():\n            if len(path) == len(nums):\n                res.append(path[:])\n                return\n            for i in range(len(nums)):\n                if not used[i]:\n                    used[i] = True\n                    path.append(nums[i])\n                    backtrack()\n                    path.pop()\n                    used[i] = False\n        backtrack()\n        return res`,
+      cpp: '',
+      java: '',
+    },
+  }),
+
+  // 10. Trees - Level Order Maximum Level Sum
+  'trees': (revisionId: string) => ({
+    id: `practice-${revisionId}`,
+    revisionId,
+    title: 'Maximum Binary Tree Level Sum',
+    statement:
+      'Given the nodes of a binary tree grouped level by level as levels (where levels[0] is level 1 at the root), return the smallest 1-based level number whose node values have the maximum sum.',
+    difficulty: 'Medium',
+    topic: 'Trees',
+    subtopic: 'BFS Level Order',
+    pattern: 'Level Traversal',
+    inputFormat: 'levels = [[1], [7, 0], [7, -8]]',
+    outputFormat: '2',
+    constraints: ['1 <= levels.length <= 10^4', '-10^5 <= node.val <= 10^5'],
+    examples: [
+      {
+        input: 'levels = [[1], [7, 0], [7, -8]]',
+        output: '2',
+        explanation: 'Level 1 sum = 1, Level 2 sum = 7, Level 3 sum = -1. Max is at level 2.',
+      },
+      {
+        input: 'levels = [[989], [10250], [98693, -89388], [-32127]]',
+        output: '2',
+        explanation: 'Level 2 has sum 10250, the maximum across all levels.',
+      },
+    ],
+    expectedTimeComplexity: 'O(n)',
+    expectedSpaceComplexity: 'O(1)',
+    starterCode: {
+      python: `class Solution:\n    def maxLevelSum(self, levels: list[list[int]]) -> int:\n        # Write your code here\n        return 1`,
+      cpp: `#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    int maxLevelSum(vector<vector<int>>& levels) {\n        // Write your code here\n        return 1;\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public int maxLevelSum(int[][] levels) {\n        // Write your code here\n        return 1;\n    }\n}`,
+    },
+    allowedLanguages: ['python', 'cpp', 'java'],
+    visibleTests: [
+      { input: 'levels = [[1], [7, 0], [7, -8]]', expectedOutput: '2' },
+      { input: 'levels = [[989], [10250], [98693, -89388], [-32127]]', expectedOutput: '2' },
+    ],
+    hiddenTests: [
+      { input: 'levels = [[5]]', expectedOutput: '1' },
+      { input: 'levels = [[-10], [-5, -5], [-2, -3, -4]]', expectedOutput: '3' },
+      { input: 'levels = [[10], [5, 5], [1, 2, 3]]', expectedOutput: '1' },
+    ],
+    referenceSolutions: {
+      python: `class Solution:\n    def maxLevelSum(self, levels: list[list[int]]) -> int:\n        best_sum = float('-inf')\n        best_level = 1\n        for i, level in enumerate(levels):\n            level_sum = sum(level)\n            if level_sum > best_sum:\n                best_sum = level_sum\n                best_level = i + 1\n        return best_level`,
+      cpp: '',
+      java: '',
+    },
+  }),
+
+  // 11. Linked List - Sorted Two-List Merge
+  'linked_list': (revisionId: string) => ({
+    id: `practice-${revisionId}`,
+    revisionId,
+    title: 'Merge Two Sorted Node Sequences',
+    statement:
+      'Given two sorted integer sequences list1 and list2 representing linked lists, merge them into a single sorted sequence using the two-pointer merge step.',
+    difficulty: 'Easy',
+    topic: 'Linked List',
+    subtopic: 'Two-Pointer Merge',
+    pattern: 'Sorted Merge',
+    inputFormat: 'list1 = [1, 2, 4], list2 = [1, 3, 4]',
+    outputFormat: '[1, 1, 2, 3, 4, 4]',
+    constraints: ['0 <= list1.length, list2.length <= 50', '-100 <= val <= 100', 'Both lists are sorted ascending.'],
+    examples: [
+      { input: 'list1 = [1, 2, 4], list2 = [1, 3, 4]', output: '[1, 1, 2, 3, 4, 4]', explanation: 'Merged in sorted order.' },
+      { input: 'list1 = [], list2 = [0]', output: '[0]', explanation: 'First list is empty.' },
+    ],
+    expectedTimeComplexity: 'O(n)',
+    expectedSpaceComplexity: 'O(n)',
+    starterCode: {
+      python: `class Solution:\n    def mergeTwoLists(self, list1: list[int], list2: list[int]) -> list[int]:\n        # Write your code here\n        return []`,
+      cpp: `#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    vector<int> mergeTwoLists(vector<int>& list1, vector<int>& list2) {\n        // Write your code here\n        return {};\n    }\n};`,
+      java: `class Solution {\n    public int[] mergeTwoLists(int[] list1, int[] list2) {\n        // Write your code here\n        return new int[]{};\n    }\n}`,
+    },
+    allowedLanguages: ['python', 'cpp', 'java'],
+    visibleTests: [
+      { input: 'list1 = [1, 2, 4], list2 = [1, 3, 4]', expectedOutput: '[1, 1, 2, 3, 4, 4]' },
+      { input: 'list1 = [], list2 = [0]', expectedOutput: '[0]' },
+    ],
+    hiddenTests: [
+      { input: 'list1 = [], list2 = []', expectedOutput: '[]' },
+      { input: 'list1 = [5, 10], list2 = [1, 2, 12]', expectedOutput: '[1, 2, 5, 10, 12]' },
+      { input: 'list1 = [-3, 0, 2], list2 = [-2, 1, 3]', expectedOutput: '[-3, -2, 0, 1, 2, 3]' },
+    ],
+    referenceSolutions: {
+      python: `class Solution:\n    def mergeTwoLists(self, list1: list[int], list2: list[int]) -> list[int]:\n        res = []\n        i = 0\n        j = 0\n        while i < len(list1) and j < len(list2):\n            if list1[i] <= list2[j]:\n                res.append(list1[i])\n                i += 1\n            else:\n                res.append(list2[j])\n                j += 1\n        while i < len(list1):\n            res.append(list1[i])\n            i += 1\n        while j < len(list2):\n            res.append(list2[j])\n            j += 1\n        return res`,
+      cpp: '',
+      java: '',
+    },
+  }),
 };
 
 /**
  * Identify best matching template based on problem metadata
  */
-export function matchTemplateKey(name: string = '', topic: string = '', pattern: string = ''): string {
-  const text = `${name} ${topic} ${pattern}`.toLowerCase();
+export function matchTemplateKey(
+  name: string = '',
+  topic: string = '',
+  pattern: string = '',
+  subtopic: string = ''
+): string {
+  const text = `${name} ${topic} ${subtopic} ${pattern}`.toLowerCase();
 
+  if (
+    text.includes('backtrack') ||
+    text.includes('permut') ||
+    text.includes('subset') ||
+    text.includes('combin') ||
+    text.includes('n-queen') ||
+    text.includes('queen')
+  ) {
+    return 'backtracking';
+  }
+  if (
+    /\btree\b|\btrees\b|\bbst\b|\binorder\b|\bpreorder\b|\bpostorder\b|\blevel order\b/.test(text)
+  ) {
+    return 'trees';
+  }
+  if (text.includes('linked list') || text.includes('linked-list') || text.includes('merge two sorted lists')) {
+    return 'linked_list';
+  }
   if (text.includes('parenthes') || text.includes('bracket') || text.includes('stack')) {
     return 'valid_parentheses';
   }
@@ -450,15 +628,17 @@ export function generateDynamicPracticeProblem(
 ): PracticeProblemWithJudge {
   const name = problemMeta?.name || 'Two Sum';
   const topic = problemMeta?.topic || 'Arrays';
+  const subtopic = problemMeta?.subtopic || '';
   const pattern = problemMeta?.pattern || 'Complement Lookup';
 
-  const key = matchTemplateKey(name, topic, pattern);
+  const key = matchTemplateKey(name, topic, pattern, subtopic);
   const templateFn = DSA_TEMPLATES[key] || DSA_TEMPLATES['two_sum'];
 
   const generated = templateFn(revisionId);
 
   return {
     ...generated,
+    basedOnProblem: problemMeta?.name || generated.title,
     checkerType: generated.checkerType ?? 'trimmed',
   };
 }

@@ -26,11 +26,13 @@ import { usePracticeProblem } from '../../../hooks/usePracticeProblem';
 import { useCodeDraft } from '../../../hooks/useCodeDraft';
 import { runSampleTests, submitSolution } from '../../../services/compilerService';
 import { COLORS as C } from '../../../constants/topics';
+import { useThemeColors } from '../../../constants/theme';
 
 export default function Compiler() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const nav = useNavigation();
   const { data, loading, error, retry } = usePracticeProblem(id);
+  const { C: T } = useThemeColors();
   const [language, setLanguage] = useState<SupportedLanguage>('python');
   const [busy, setBusy] = useState(false);
   const [showProblemDetail, setShowProblemDetail] = useState(false);
@@ -91,10 +93,10 @@ export default function Compiler() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: C.bg }}
+      style={{ flex: 1, backgroundColor: T.bg }}
     >
       <ScrollView
-        style={ui.screen}
+        style={[ui.screen, { backgroundColor: T.bg }]}
         contentContainerStyle={[ui.content, { paddingBottom: 40 }]}
         keyboardShouldPersistTaps="handled"
       >
@@ -103,54 +105,54 @@ export default function Compiler() {
         {/* Problem Header */}
         <View style={s.problemHeader}>
           <View style={s.titleRow}>
-            <Text style={s.problemTitle}>{data.title}</Text>
+            <Text style={[s.problemTitle, { color: T.ink }]}>{data.title}</Text>
             <Pill text={data.difficulty} tone={data.difficulty === 'Easy' ? 'green' : data.difficulty === 'Medium' ? 'orange' : 'purple'} />
           </View>
-          <Text style={s.topicTag}>
+          <Text style={[s.topicTag, { color: T.primary }]}>
             {data.topic}{data.pattern ? ` · ${data.pattern}` : ''}
           </Text>
         </View>
 
         {/* Quick Problem Sheet Toggle */}
         <Pressable
-          style={s.accordionToggle}
+          style={[s.accordionToggle, { backgroundColor: T.card, borderColor: T.line }]}
           onPress={() => setShowProblemDetail(!showProblemDetail)}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <BookOpen size={16} color={C.primary} style={{ marginRight: 8 }} />
-            <Text style={s.accordionTitle}>
+            <BookOpen size={16} color={T.primary} style={{ marginRight: 8 }} />
+            <Text style={[s.accordionTitle, { color: T.ink }]}>
               {showProblemDetail ? 'Hide Problem Statement & Examples' : 'View Problem Statement & Examples'}
             </Text>
           </View>
           {showProblemDetail ? (
-            <ChevronUp size={18} color={C.muted} />
+            <ChevronUp size={18} color={T.muted} />
           ) : (
-            <ChevronDown size={18} color={C.muted} />
+            <ChevronDown size={18} color={T.muted} />
           )}
         </Pressable>
 
         {showProblemDetail && (
-          <View style={s.problemDetailBox}>
-            <Text style={s.statementText}>{data.statement}</Text>
+          <View style={[s.problemDetailBox, { backgroundColor: T.card, borderColor: T.line }]}>
+            <Text style={[s.statementText, { color: T.ink }]}>{data.statement}</Text>
 
             {data.constraints && data.constraints.length > 0 && (
               <View style={{ marginTop: 12 }}>
-                <Text style={s.sectionLabel}>Constraints:</Text>
+                <Text style={[s.sectionLabel, { color: T.muted }]}>Constraints:</Text>
                 {data.constraints.map((c, i) => (
-                  <Text key={i} style={s.constraintItem}>• {c}</Text>
+                  <Text key={i} style={[s.constraintItem, { color: T.muted }]}>• {c}</Text>
                 ))}
               </View>
             )}
 
             {data.examples && data.examples.length > 0 && (
               <View style={{ marginTop: 12 }}>
-                <Text style={s.sectionLabel}>Examples:</Text>
+                <Text style={[s.sectionLabel, { color: T.muted }]}>Examples:</Text>
                 {data.examples.map((ex, i) => (
-                  <View key={i} style={s.exampleCard}>
-                    <Text style={s.exampleText}><Text style={{ fontWeight: '700' }}>Input: </Text>{ex.input}</Text>
-                    <Text style={s.exampleText}><Text style={{ fontWeight: '700' }}>Output: </Text>{ex.output}</Text>
+                  <View key={i} style={[s.exampleCard, { backgroundColor: T.bg, borderColor: T.line }]}>
+                    <Text style={[s.exampleText, { color: T.ink }]}><Text style={{ fontWeight: '700' }}>Input: </Text>{ex.input}</Text>
+                    <Text style={[s.exampleText, { color: T.ink }]}><Text style={{ fontWeight: '700' }}>Output: </Text>{ex.output}</Text>
                     {ex.explanation && (
-                      <Text style={s.exampleExplanation}>{ex.explanation}</Text>
+                      <Text style={[s.exampleExplanation, { color: T.muted }]}>{ex.explanation}</Text>
                     )}
                   </View>
                 ))}
