@@ -3,6 +3,7 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { ExternalLink, FileCode, CheckCircle2 } from 'lucide-react-native';
 import type { PreviousSolutionSnapshot } from '../../types/revision';
 import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 
 async function safeOpenProblemUrl(rawUrl: string) {
   try {
@@ -27,18 +28,19 @@ export function PreviousSolutionCard({
   solution?: PreviousSolutionSnapshot | null;
   problemUrl?: string | null;
 }) {
+  const { C: T } = useThemeColors();
   if (!solution || !solution.sourceCode || !solution.sourceCode.trim()) {
     return (
-      <View style={s.emptyWrap}>
-        <View style={s.emptyIconBadge}>
-          <FileCode size={22} color={C.primary} />
+      <View style={[s.emptyWrap, { backgroundColor: T.card, borderColor: T.line }]}>
+        <View style={[s.emptyIconBadge, { backgroundColor: T.soft }]}>
+          <FileCode size={22} color={T.primary} />
         </View>
-        <Text style={s.emptyTitle}>No code was entered for this problem</Text>
-        <Text style={s.emptyBody}>
+        <Text style={[s.emptyTitle, { color: T.ink }]}>No code was entered for this problem</Text>
+        <Text style={[s.emptyBody, { color: T.muted }]}>
           You skipped pasting code when adding this problem. You can review the problem statement and examples through the platform link below, then proceed to the coding editor.
         </Text>
         {problemUrl && (
-          <Pressable style={s.linkButton} onPress={() => safeOpenProblemUrl(problemUrl)}>
+          <Pressable style={[s.linkButton, { backgroundColor: T.primary }]} onPress={() => safeOpenProblemUrl(problemUrl)}>
             <ExternalLink size={16} color="#fff" style={{ marginRight: 6 }} />
             <Text style={s.linkButtonText}>Open problem on platform ↗</Text>
           </Pressable>
@@ -48,14 +50,14 @@ export function PreviousSolutionCard({
   }
 
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, { backgroundColor: T.card, borderColor: T.line }]}>
       <View style={s.topRow}>
-        <Text style={s.meta}>
+        <Text style={[s.meta, { color: T.muted }]}>
           {solution.language.toUpperCase()} · {new Date(solution.createdAt).toLocaleDateString()}
         </Text>
-        <View style={s.badge}>
-          <CheckCircle2 size={12} color="#10B981" style={{ marginRight: 4 }} />
-          <Text style={s.badgeText}>Saved Solution</Text>
+        <View style={[s.badge, { backgroundColor: T.pillGreenBg }]}>
+          <CheckCircle2 size={12} color={T.success} style={{ marginRight: 4 }} />
+          <Text style={[s.badgeText, { color: T.success }]}>Saved Solution</Text>
         </View>
       </View>
       <View style={s.code}>
@@ -63,8 +65,8 @@ export function PreviousSolutionCard({
           {solution.sourceCode}
         </Text>
       </View>
-      {solution.explanation && <Text style={s.body}>{solution.explanation}</Text>}
-      <Text style={s.complexity}>
+      {solution.explanation && <Text style={[s.body, { color: T.ink }]}>{solution.explanation}</Text>}
+      <Text style={[s.complexity, { color: T.muted }]}>
         {solution.timeComplexity ?? 'Time not recorded'} · {solution.spaceComplexity ?? 'Space not recorded'}
         {solution.score != null ? ` · ${solution.score}/100` : ''}
       </Text>

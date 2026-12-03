@@ -143,6 +143,7 @@ interface State {
   enqueuePendingSync: (item: Omit<PendingSyncItem, 'id' | 'createdAt'>) => void;
   removePendingSyncIds: (ids: string[]) => void;
   addProblem: (input: AddProblemInput) => Problem;
+  deleteProblem: (problemId: string) => void;
   completeRevision: (
     id: string,
     data: {
@@ -500,6 +501,17 @@ export const useStore = create<State>((set, get) => ({
     }));
     persist(get);
     return p;
+  },
+
+  deleteProblem: problemId => {
+    set(s => ({
+      problems: s.problems.filter(p => p.id !== problemId),
+      revisions: s.revisions.filter(r => r.problem_id !== problemId),
+      pendingSyncQueue: s.pendingSyncQueue.filter(
+        q => q.payload.localProblemId !== problemId
+      ),
+    }));
+    persist(get);
   },
 
   completeRevision: (id, data) => {

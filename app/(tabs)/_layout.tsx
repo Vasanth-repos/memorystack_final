@@ -2,7 +2,7 @@ import { Redirect, Tabs } from 'expo-router';
 import { useEffect } from 'react';
 import { BarChart3, Home, ListChecks, PlusCircle, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { syncUserDataFromCloud } from '../../services/syncService';
 import { useStore } from '../../store/useStore';
@@ -11,6 +11,7 @@ export default function TabsLayout() {
   const hydrated = useStore(s => s.hydrated);
   const user = useStore(s => s.user);
   const insets = useSafeAreaInsets();
+  const { C } = useThemeColors();
 
   useEffect(() => {
     if (hydrated && user && user.provider !== 'guest' && isSupabaseConfigured) {
@@ -36,6 +37,7 @@ export default function TabsLayout() {
           height: 60 + Math.max(insets.bottom, 10),
           paddingTop: 8,
           paddingBottom: Math.max(insets.bottom, 10),
+          backgroundColor: C.card,
           borderTopColor: C.line,
         },
         tabBarLabelStyle: {

@@ -23,6 +23,7 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { isDateOnly, todayInTimeZone } from '../../lib/dateOnly';
 import { useStore } from '../../store/useStore';
 import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 import type { Platform, SupportedLanguage, ProblemCatalogItem } from '../../types/problem';
 import type { Difficulty } from '../../types';
 
@@ -47,6 +48,7 @@ export default function Add() {
   const localAdd = useStore(s => s.addProblem);
   const enqueuePendingSync = useStore(s => s.enqueuePendingSync);
   const currentUser = useStore(s => s.user);
+  const { C: T } = useThemeColors();
 
   const changePlatform = (v: Platform) => {
     setPlatform(v);
@@ -184,15 +186,15 @@ export default function Add() {
   return (
     <KeyboardAvoidingView
       behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: C.bg }}
+      style={{ flex: 1, backgroundColor: T.bg }}
     >
       <ScrollView
-        style={ui.screen}
+        style={[ui.screen, { backgroundColor: T.bg }]}
         contentContainerStyle={[ui.content, { paddingBottom: 40 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={ui.title}>Add solved problem</Text>
-        <Text style={ui.subtitle}>
+        <Text style={[ui.title, { color: T.ink }]}>Add solved problem</Text>
+        <Text style={[ui.subtitle, { color: T.muted }]}>
           Save DSA problems to retain them forever with spaced repetition.
         </Text>
 
@@ -200,11 +202,11 @@ export default function Add() {
         <LeetCodeSyncButton onSynced={() => router.replace('/(tabs)/queue')} />
 
         {/* Platform Picker */}
-        <Text style={ui.label}>PLATFORM</Text>
+        <Text style={[ui.label, { color: T.muted }]}>PLATFORM</Text>
         <PlatformSelector value={platform} onChange={changePlatform} />
 
         {/* Problem Autocomplete */}
-        <Text style={ui.label}>PROBLEM NAME *</Text>
+        <Text style={[ui.label, { color: T.muted }]}>PROBLEM NAME *</Text>
         <ProblemAutocomplete
           platform={platform}
           value={name}
@@ -216,7 +218,7 @@ export default function Add() {
         />
 
         {/* Difficulty */}
-        <Text style={ui.label}>DIFFICULTY</Text>
+        <Text style={[ui.label, { color: T.muted }]}>DIFFICULTY</Text>
         <View style={s.diffRow}>
           {(['Easy', 'Medium', 'Hard'] as Difficulty[]).map(x => {
             const active = difficulty === x;
@@ -225,87 +227,88 @@ export default function Add() {
                 key={x}
                 style={[
                   s.diffButton,
+                  { backgroundColor: T.card, borderColor: T.line },
                   active && {
-                    backgroundColor: x === 'Easy' ? '#059669' : x === 'Medium' ? C.primary : '#DC2626',
+                    backgroundColor: x === 'Easy' ? '#059669' : x === 'Medium' ? T.primary : '#DC2626',
                     borderColor: 'transparent',
                   },
                 ]}
                 onPress={() => setDifficulty(x)}
               >
-                <Text style={[s.diffButtonText, active && { color: '#fff' }]}>{x}</Text>
+                <Text style={[s.diffButtonText, { color: T.ink }, active && { color: '#fff' }]}>{x}</Text>
               </Pressable>
             );
           })}
         </View>
 
         {/* Problem URL */}
-        <Text style={ui.label}>PROBLEM URL (OPTIONAL)</Text>
-        <View style={s.inputWithIcon}>
-          <Link2 size={16} color={C.muted} style={{ marginLeft: 14, marginRight: 6 }} />
+        <Text style={[ui.label, { color: T.muted }]}>PROBLEM URL (OPTIONAL)</Text>
+        <View style={[s.inputWithIcon, { backgroundColor: T.inputBg, borderColor: T.inputBorder }]}>
+          <Link2 size={16} color={T.muted} style={{ marginLeft: 14, marginRight: 6 }} />
           <TextInput
-            style={[ui.input, s.urlInput]}
+            style={[ui.input, s.urlInput, { color: T.ink }]}
             value={url}
             onChangeText={setUrl}
             autoCapitalize="none"
             placeholder="https://leetcode.com/problems/..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={T.muted}
           />
         </View>
 
         {/* Solved Date */}
-        <Text style={ui.label}>SOLVED DATE</Text>
+        <Text style={[ui.label, { color: T.muted }]}>SOLVED DATE</Text>
         <TextInput
-          style={ui.input}
+          style={[ui.input, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
           value={date}
           onChangeText={setDate}
           placeholder="YYYY-MM-DD"
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={T.muted}
         />
 
         {/* Optional Concepts Accordion / Section */}
         <Pressable
-          style={s.accordionHeader}
+          style={[s.accordionHeader, { backgroundColor: T.card, borderColor: T.line }]}
           onPress={() => setShowOptionalDetails(!showOptionalDetails)}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Sparkles size={16} color={C.primary} style={{ marginRight: 8 }} />
-            <Text style={s.accordionTitle}>Topic & Algorithmic Pattern</Text>
-            <Text style={s.optionalBadge}>Optional</Text>
+            <Sparkles size={16} color={T.primary} style={{ marginRight: 8 }} />
+            <Text style={[s.accordionTitle, { color: T.ink }]}>Topic & Algorithmic Pattern</Text>
+            <Text style={[s.optionalBadge, { backgroundColor: T.soft, color: T.primary }]}>Optional</Text>
           </View>
           {showOptionalDetails ? (
-            <ChevronUp size={18} color={C.muted} />
+            <ChevronUp size={18} color={T.muted} />
           ) : (
-            <ChevronDown size={18} color={C.muted} />
+            <ChevronDown size={18} color={T.muted} />
           )}
         </Pressable>
 
         {showOptionalDetails && (
-          <View style={s.accordionBody}>
-            <Text style={ui.label}>TOPIC (OPTIONAL)</Text>
+          <View style={[s.accordionBody, { backgroundColor: T.card, borderColor: T.line }]}>
+            <Text style={[ui.label, { color: T.muted }]}>TOPIC (OPTIONAL)</Text>
             <TextInput
-              style={ui.input}
+              style={[ui.input, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
               value={topic}
               onChangeText={setTopic}
               placeholder="e.g. Dynamic Programming, Arrays, Graphs"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={T.muted}
             />
 
-            <Text style={ui.label}>SUBTOPIC (OPTIONAL)</Text>
+            <Text style={[ui.label, { color: T.muted }]}>SUBTOPIC (OPTIONAL)</Text>
             <TextInput
-              style={ui.input}
+              style={[ui.input, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
               value={subtopic}
               onChangeText={setSubtopic}
               placeholder="e.g. 2D DP, Hashing, BFS"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={T.muted}
             />
 
-            <Text style={ui.label}>PATTERN (OPTIONAL)</Text>
+            <Text style={[ui.label, { color: T.muted }]}>PATTERN (OPTIONAL)</Text>
             <TextInput
-              style={ui.input}
+              style={[ui.input, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
               value={pattern}
               onChangeText={setPattern}
               placeholder="e.g. Take / Skip, Sliding Window, Kahn’s Algorithm"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={T.muted}
             />
           </View>
         )}
@@ -313,12 +316,12 @@ export default function Add() {
         {/* Original Solution Section (Completely Optional) */}
         <View style={s.sectionHeaderWrap}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Code2 size={20} color={C.primary} style={{ marginRight: 8 }} />
-            <Text style={s.sectionTitle}>Original solution</Text>
+            <Code2 size={20} color={T.primary} style={{ marginRight: 8 }} />
+            <Text style={[s.sectionTitle, { color: T.ink }]}>Original solution</Text>
           </View>
-          <Text style={s.optionalTag}>Optional</Text>
+          <Text style={[s.optionalTag, { backgroundColor: T.soft, color: T.primary }]}>Optional</Text>
         </View>
-        <Text style={s.sectionSubtitle}>
+        <Text style={[s.sectionSubtitle, { color: T.muted }]}>
           Paste your code to review it during revisions, or skip it to review directly via the problem link.
         </Text>
 
@@ -326,7 +329,7 @@ export default function Add() {
 
         <TextInput
           multiline
-          style={[ui.input, s.codeInput]}
+          style={[ui.input, s.codeInput, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
           value={source}
           onChangeText={setSource}
           autoCapitalize="none"
@@ -334,39 +337,39 @@ export default function Add() {
           spellCheck={false}
           textAlignVertical="top"
           placeholder={`// Paste ${language} solution here (or leave blank)...`}
-          placeholderTextColor="#64748B"
+          placeholderTextColor={T.muted}
         />
 
         {/* Notes and Complexity (Optional) */}
-        <Text style={ui.label}>APPROACH / EXPLANATION (OPTIONAL)</Text>
+        <Text style={[ui.label, { color: T.muted }]}>APPROACH / EXPLANATION (OPTIONAL)</Text>
         <TextInput
           multiline
-          style={[ui.input, s.notesInput]}
+          style={[ui.input, s.notesInput, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
           value={explanation}
           onChangeText={setExplanation}
           placeholder="Brief summary of why this approach works..."
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={T.muted}
         />
 
         <View style={s.columns}>
           <View style={s.flex}>
-            <Text style={ui.label}>TIME COMPLEXITY</Text>
+            <Text style={[ui.label, { color: T.muted }]}>TIME COMPLEXITY</Text>
             <TextInput
-              style={ui.input}
+              style={[ui.input, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
               value={time}
               onChangeText={setTime}
               placeholder="e.g. O(n)"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={T.muted}
             />
           </View>
           <View style={s.flex}>
-            <Text style={ui.label}>SPACE COMPLEXITY</Text>
+            <Text style={[ui.label, { color: T.muted }]}>SPACE COMPLEXITY</Text>
             <TextInput
-              style={ui.input}
+              style={[ui.input, { backgroundColor: T.inputBg, borderColor: T.inputBorder, color: T.ink }]}
               value={space}
               onChangeText={setSpace}
               placeholder="e.g. O(1)"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={T.muted}
             />
           </View>
         </View>

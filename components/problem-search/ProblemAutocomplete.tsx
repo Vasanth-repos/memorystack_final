@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-nati
 import type { Platform, ProblemCatalogItem } from '../../types/problem';
 import { useProblemSearch } from '../../hooks/useProblemSearch';
 import { ProblemSuggestionRow } from './ProblemSuggestionRow';
-import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 
 export function ProblemAutocomplete({
   platform,
@@ -16,6 +16,7 @@ export function ProblemAutocomplete({
   onChange: (v: string) => void;
   onSelect: (v: ProblemCatalogItem) => void;
 }) {
+  const { C } = useThemeColors();
   const [open, setOpen] = useState(false);
   const { items, loading, error, hasQuery } = useProblemSearch(platform, open ? value : '');
 
@@ -32,20 +33,25 @@ export function ProblemAutocomplete({
   return (
     <View style={s.wrap}>
       <TextInput
-        style={s.input}
+        style={[
+          s.input,
+          { borderColor: C.inputBorder, color: C.ink, backgroundColor: C.inputBg },
+        ]}
         value={value}
         onChangeText={handleChangeText}
         placeholder="Start typing a problem name"
-        placeholderTextColor="#8E9098"
+        placeholderTextColor={C.muted}
       />
       {open && loading && <ActivityIndicator style={s.spinner} color={C.primary} />}
       {open && hasQuery && !loading && (
-        <View style={s.dropdown}>
+        <View style={[s.dropdown, { borderColor: C.line, backgroundColor: C.card }]}>
           {items.map(x => (
             <ProblemSuggestionRow key={x.id} item={x} onPress={() => handleSelect(x)} />
           ))}
           {items.length === 0 && (
-            <Text style={s.empty}>{error ?? 'No matches. Continue with manual entry.'}</Text>
+            <Text style={[s.empty, { color: C.muted }]}>
+              {error ?? 'No matches. Continue with manual entry.'}
+            </Text>
           )}
         </View>
       )}
@@ -58,20 +64,15 @@ const s = StyleSheet.create({
   input: {
     minHeight: 52,
     borderWidth: 1,
-    borderColor: C.line,
     borderRadius: 8,
     paddingHorizontal: 14,
-    color: C.ink,
-    backgroundColor: '#fff',
   },
   spinner: { position: 'absolute', right: 14, top: 16 },
   dropdown: {
     borderWidth: 1,
-    borderColor: C.line,
     borderRadius: 8,
-    backgroundColor: '#fff',
     marginTop: 4,
     overflow: 'hidden',
   },
-  empty: { padding: 14, color: C.muted, fontSize: 12 },
+  empty: { padding: 14, fontSize: 12 },
 });

@@ -6,6 +6,7 @@ import { Button, Empty, Pill, Progress, ui } from '../../components/UI';
 import { LeetCodeSyncButton } from '../../components/leetcode/LeetCodeSyncButton';
 import { ProblemCard } from '../../components/ProblemCard';
 import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 import { todayInTimeZone } from '../../lib/dateOnly';
 import { cacheQueue } from '../../lib/offline';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -19,6 +20,7 @@ export default function Home() {
   const strengths = useStore(s => s.strengths);
   const user = useStore(s => s.user);
   const syncing = useStore(s => s.syncing);
+  const { C: T } = useThemeColors();
   const [refreshing, setRefreshing] = useState(false);
   const [online, setOnline] = useState(true);
 
@@ -63,22 +65,22 @@ export default function Home() {
 
   return (
     <ScrollView
-      style={ui.screen}
+      style={[ui.screen, { backgroundColor: T.bg }]}
       contentContainerStyle={ui.content}
       refreshControl={<RefreshControl refreshing={refreshing || syncing} onRefresh={handleRefresh} />}
     >
       {!online && (
-        <View style={s.offline}>
-          <Text style={s.offlineText}>Offline · showing your saved account cache</Text>
+        <View style={[s.offline, { backgroundColor: T.pillOrangeBg }]}>
+          <Text style={[s.offlineText, { color: T.warning }]}>Offline · showing your saved account cache</Text>
         </View>
       )}
-      <Text style={s.eyebrow}>
+      <Text style={[s.eyebrow, { color: T.muted }]}>
         {new Date()
           .toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
           .toUpperCase()}
       </Text>
-      <Text style={ui.title}>Good to see you, {safeFirstName(user?.name, user?.email)} 👋</Text>
-      <Text style={ui.subtitle}>Small reviews. Strong memories.</Text>
+      <Text style={[ui.title, { color: T.ink }]}>Good to see you, {safeFirstName(user?.name, user?.email)} 👋</Text>
+      <Text style={[ui.subtitle, { color: T.muted }]}>Small reviews. Strong memories.</Text>
 
       <View style={s.focus}>
         <View style={ui.between}>
@@ -104,21 +106,21 @@ export default function Home() {
       <LeetCodeSyncButton onSynced={() => router.push('/(tabs)/queue')} />
 
       <View style={s.metrics}>
-        <View style={s.metric}>
-          <Text style={s.metricValue}>{strength !== null ? `${strength}%` : '—'}</Text>
-          <Text style={s.metricLabel}>Memory strength</Text>
+        <View style={[s.metric, { backgroundColor: T.card, borderColor: T.line }]}>
+          <Text style={[s.metricValue, { color: T.ink }]}>{strength !== null ? `${strength}%` : '—'}</Text>
+          <Text style={[s.metricLabel, { color: T.muted }]}>Memory strength</Text>
           <Progress value={strength ?? 0} />
         </View>
-        <View style={s.metric}>
-          <Text style={s.metricValue}>{completed}</Text>
-          <Text style={s.metricLabel}>Completed today</Text>
-          <Text style={s.keep}>↑ Keep going</Text>
+        <View style={[s.metric, { backgroundColor: T.card, borderColor: T.line }]}>
+          <Text style={[s.metricValue, { color: T.ink }]}>{completed}</Text>
+          <Text style={[s.metricLabel, { color: T.muted }]}>Completed today</Text>
+          <Text style={[s.keep, { color: T.success }]}>↑ Keep going</Text>
         </View>
       </View>
 
       <View style={s.section}>
-        <Text style={s.sectionTitle}>Up next</Text>
-        <Text onPress={() => router.push('/(tabs)/queue')} style={s.link}>
+        <Text style={[s.sectionTitle, { color: T.ink }]}>Up next</Text>
+        <Text onPress={() => router.push('/(tabs)/queue')} style={[s.link, { color: T.primary }]}>
           View queue
         </Text>
       </View>
@@ -139,11 +141,11 @@ export default function Home() {
         />
       )}
 
-      <View style={s.insight}>
+      <View style={[s.insight, { backgroundColor: T.soft }]}>
         <Text style={s.spark}>✦</Text>
         <View style={{ flex: 1 }}>
-          <Text style={s.insightTitle}>Memory insight</Text>
-          <Text style={s.insightText}>
+          <Text style={[s.insightTitle, { color: T.primary }]}>Memory insight</Text>
+          <Text style={[s.insightText, { color: T.ink }]}>
             {strengths.length
               ? `Your strongest concept is ${[...strengths].sort((a, b) => b.strength_score - a.strength_score)[0].topic}.`
               : 'Complete your first revision to unlock personalized insights.'}

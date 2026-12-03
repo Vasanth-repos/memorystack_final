@@ -4,6 +4,7 @@ import { Bell, LogOut, Moon, RefreshCw, RotateCcw } from 'lucide-react-native';
 import { LeetCodeSyncCard } from '../../components/leetcode/LeetCodeSyncCard';
 import { Pill, Progress, ui } from '../../components/UI';
 import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 import { todayInTimeZone } from '../../lib/dateOnly';
 import { registerForNotifications } from '../../lib/notifications';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -24,6 +25,7 @@ export default function Profile() {
   const reset = useStore(s => s.resetDemo);
   const syncing = useStore(s => s.syncing);
   const pendingCount = useStore(s => s.pendingSyncQueue.length);
+  const { C: T } = useThemeColors();
 
   const topics = Array.from(new Set(problems.map(p => p.topic))).map(topic => {
     const p = problems.filter(x => x.topic === topic);
@@ -85,22 +87,22 @@ export default function Profile() {
         : 'Email Account';
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.content}>
+    <ScrollView style={[ui.screen, { backgroundColor: T.bg }]} contentContainerStyle={ui.content}>
       <View style={s.head}>
-        <View style={s.avatar}>
+        <View style={[s.avatar, { backgroundColor: T.primary }]}>
           <Text style={s.avatarText}>{safeInitials(user?.name, user?.email)}</Text>
         </View>
-        <Text style={ui.title}>{user?.name || 'Learner'}</Text>
-        <Text style={ui.subtitle}>{user?.email || ''}</Text>
+        <Text style={[ui.title, { color: T.ink }]}>{user?.name || 'Learner'}</Text>
+        <Text style={[ui.subtitle, { color: T.muted }]}>{user?.email || ''}</Text>
         <View style={{ marginTop: 8 }}>
           <Pill text={providerLabel} tone={user?.provider === 'google' ? 'green' : 'purple'} />
         </View>
       </View>
 
-      <View style={ui.card}>
-        <Text style={ui.label}>OVERALL MEMORY STRENGTH</Text>
+      <View style={[ui.card, { backgroundColor: T.card, borderColor: T.line }]}>
+        <Text style={[ui.label, { color: T.muted }]}>OVERALL MEMORY STRENGTH</Text>
         <View style={ui.between}>
-          <Text style={s.big}>{topics.length > 0 ? `${overall}%` : '—'}</Text>
+          <Text style={[s.big, { color: T.ink }]}>{topics.length > 0 ? `${overall}%` : '—'}</Text>
           <Pill
             text={
               topics.length === 0
@@ -115,30 +117,30 @@ export default function Profile() {
           />
         </View>
         <Progress value={overall} />
-        <Text style={s.meta}>
+        <Text style={[s.meta, { color: T.muted }]}>
           {topics.length} concepts · {problems.length} solved problems
           {pendingCount > 0 ? ` · ${pendingCount} waiting for sync` : ''}
         </Text>
       </View>
 
-      <Text style={s.section}>Concept memory</Text>
+      <Text style={[s.section, { color: T.ink }]}>Concept memory</Text>
       {topics.length === 0 ? (
-        <View style={s.topic}>
-          <Text style={s.meta}>Add solved problems to start tracking concept strength.</Text>
+        <View style={[s.topic, { backgroundColor: T.card, borderBottomColor: T.line }]}>
+          <Text style={[s.meta, { color: T.muted }]}>Add solved problems to start tracking concept strength.</Text>
         </View>
       ) : (
         topics.map((x, i) => (
-          <View style={s.topic} key={x.topic}>
-            <View style={[s.icon, { backgroundColor: i % 2 ? '#E8F6F3' : C.soft }]}>
-              <Text>{i % 2 ? '⌁' : '◈'}</Text>
+          <View style={[s.topic, { backgroundColor: T.card, borderBottomColor: T.line }]} key={x.topic}>
+            <View style={[s.icon, { backgroundColor: i % 2 ? T.pillGreenBg : T.soft }]}>
+              <Text style={{ color: T.ink }}>{i % 2 ? '⌁' : '◈'}</Text>
             </View>
             <View style={{ flex: 1 }}>
               <View style={ui.between}>
-                <Text style={s.topicName}>{x.topic}</Text>
-                <Text style={s.topicScore}>{x.score}%</Text>
+                <Text style={[s.topicName, { color: T.ink }]}>{x.topic}</Text>
+                <Text style={[s.topicScore, { color: T.ink }]}>{x.score}%</Text>
               </View>
-              <Progress value={x.score} color={x.score < 60 ? C.warning : C.primary} />
-              <Text style={s.meta}>
+              <Progress value={x.score} color={x.score < 60 ? T.warning : T.primary} />
+              <Text style={[s.meta, { color: T.muted }]}>
                 {x.count} revisions · {x.success}% success · avg {x.avg || '—'} · next{' '}
                 {x.next || '—'}
               </Text>
@@ -147,13 +149,13 @@ export default function Profile() {
         ))
       )}
 
-      <Text style={s.section}>Preferences & Sync</Text>
+      <Text style={[s.section, { color: T.ink }]}>Preferences & Sync</Text>
       <LeetCodeSyncCard />
-      <Pressable style={s.setting} onPress={handleManualSync}>
-        <RefreshCw color={C.primary} size={20} />
+      <Pressable style={[s.setting, { backgroundColor: T.card, borderBottomColor: T.line }]} onPress={handleManualSync}>
+        <RefreshCw color={T.primary} size={20} />
         <View style={{ flex: 1 }}>
-          <Text style={s.settingTitle}>{syncing ? 'Syncing cloud data...' : 'Sync account data'}</Text>
-          <Text style={s.meta}>
+          <Text style={[s.settingTitle, { color: T.ink }]}>{syncing ? 'Syncing cloud data...' : 'Sync account data'}</Text>
+          <Text style={[s.meta, { color: T.muted }]}>
             {pendingCount > 0
               ? `${pendingCount} offline change(s) ready to upload`
               : 'Keep your problems & revision history backed up'}
@@ -161,39 +163,39 @@ export default function Profile() {
         </View>
       </Pressable>
 
-      <Pressable style={s.setting} onPress={changeHour}>
-        <Bell color={C.primary} size={20} />
+      <Pressable style={[s.setting, { backgroundColor: T.card, borderBottomColor: T.line }]} onPress={changeHour}>
+        <Bell color={T.primary} size={20} />
         <View style={{ flex: 1 }}>
-          <Text style={s.settingTitle}>Daily reminder</Text>
-          <Text style={s.meta}>{hour}:00 · tap to change</Text>
+          <Text style={[s.settingTitle, { color: T.ink }]}>Daily reminder</Text>
+          <Text style={[s.meta, { color: T.muted }]}>{hour}:00 · tap to change</Text>
         </View>
       </Pressable>
 
-      <View style={s.setting}>
-        <Moon color={C.primary} size={20} />
+      <View style={[s.setting, { backgroundColor: T.card, borderBottomColor: T.line }]}>
+        <Moon color={T.primary} size={20} />
         <View style={{ flex: 1 }}>
-          <Text style={s.settingTitle}>Dark mode preference</Text>
-          <Text style={s.meta}>Saved for your account</Text>
+          <Text style={[s.settingTitle, { color: T.ink }]}>Dark mode</Text>
+          <Text style={[s.meta, { color: T.muted }]}>Saved for your account</Text>
         </View>
-        <Switch value={dark} onValueChange={setDark} trackColor={{ true: C.primary }} />
+        <Switch value={dark} onValueChange={setDark} trackColor={{ true: T.primary }} />
       </View>
 
       {user?.provider === 'guest' && (
         <Pressable
-          style={s.setting}
+          style={[s.setting, { backgroundColor: T.card, borderBottomColor: T.line }]}
           onPress={() => {
             reset();
             Alert.alert('Demo restored', 'Sample data and progress were reset.');
           }}
         >
-          <RotateCcw color={C.warning} size={20} />
-          <Text style={s.settingTitle}>Reset demo data</Text>
+          <RotateCcw color={T.warning} size={20} />
+          <Text style={[s.settingTitle, { color: T.ink }]}>Reset demo data</Text>
         </Pressable>
       )}
 
-      <Pressable style={s.setting} onPress={handleSignOut}>
-        <LogOut color={C.danger} size={20} />
-        <Text style={[s.settingTitle, { color: C.danger }]}>Sign out</Text>
+      <Pressable style={[s.setting, { backgroundColor: T.card, borderBottomColor: T.line }]} onPress={handleSignOut}>
+        <LogOut color={T.danger} size={20} />
+        <Text style={[s.settingTitle, { color: T.danger }]}>Sign out</Text>
       </Pressable>
     </ScrollView>
   );

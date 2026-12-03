@@ -9,30 +9,26 @@ import {
   View,
 } from 'react-native';
 import { RefreshCw } from 'lucide-react-native';
-import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 import {
   appendSyncedLeetCodeProblems,
   fetchNewLeetCodeProblems,
   getSavedLeetCodeUsername,
   normalizeLeetCodeUsername,
   saveLeetCodeUsername,
-  type LeetCodeSyncCandidate,
 } from '../../services/leetcodeSyncService';
 import { useStore } from '../../store/useStore';
 import { Pill } from '../UI';
-import { LeetCodePreviewModal } from './LeetCodePreviewModal';
 
 export function LeetCodeSyncCard({
   onSynced,
 }: {
   onSynced?: (addedCount: number) => void;
 }) {
+  const { C } = useThemeColors();
   const userId = useStore(s => s.user?.id || 'anonymous');
   const [username, setUsername] = useState('');
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [candidates, setCandidates] = useState<LeetCodeSyncCandidate[]>([]);
-  const [previewVisible, setPreviewVisible] = useState(false);
   const [statusNote, setStatusNote] = useState<string>();
 
   useEffect(() => {
@@ -52,9 +48,9 @@ export function LeetCodeSyncCard({
       return;
     }
     setUsername(clean);
-
     setLoading(true);
     setStatusNote(undefined);
+
     try {
       await saveLeetCodeUsername(userId, clean);
       const { candidates: found, totalFetched } = await fetchNewLeetCodeProblems(clean);
@@ -69,8 +65,14 @@ export function LeetCodeSyncCard({
         return;
       }
 
-      setCandidates(found);
-      setPreviewVisible(true);
+      const { added, queued } = await appendSyncedLeetCodeProblems(found);
+      const note =
+        queued > 0
+          ? `Added ${added} problem${added === 1 ? '' : 's'} (${queued} queued for cloud sync).`
+          : `Added ${added} problem${added === 1 ? '' : 's'} to your revision stack.`;
+      setStatusNote(note);
+      Alert.alert('LeetCode Sync Complete', note);
+      onSynced?.(added);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Unable to reach LeetCode right now.';
       Alert.alert('LeetCode Sync', msg);
@@ -79,37 +81,13 @@ export function LeetCodeSyncCard({
     }
   };
 
-  const handleAppend = async (selected: LeetCodeSyncCandidate[]) => {
-    if (selected.length === 0) return;
-    setSaving(true);
-    try {
-      const { added, queued } = await appendSyncedLeetCodeProblems(selected);
-      setPreviewVisible(false);
-      setCandidates([]);
-      const note =
-        queued > 0
-          ? `Added ${added} problem${added === 1 ? '' : 's'} (${queued} queued for cloud sync).`
-          : `Added ${added} problem${added === 1 ? '' : 's'} to your revision stack.`;
-      setStatusNote(note);
-      Alert.alert('Added to Stack', note);
-      onSynced?.(added);
-    } catch (e) {
-      Alert.alert(
-        'Could not add problems',
-        e instanceof Error ? e.message : 'Please try again.'
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <View style={s.card}>
+    <View style={[s.card, { backgroundColor: C.card, borderColor: C.line }]}>
       <View style={s.header}>
         <View style={{ flex: 1 }}>
-          <Text style={s.title}>LeetCode Sync</Text>
-          <Text style={s.subtitle}>
-            Import recent accepted submissions from your public LeetCode profile.
+          <Text style={[s.title, { color: C.ink }]}>LeetCode Sync</Text>
+          <Text style={[s.subtitle, { color: C.muted }]}>
+            Automatically import recent accepted submissions into your revision stack.
           </Text>
         </View>
         <Pill text="Optional" tone="purple" />
@@ -117,17 +95,24 @@ export function LeetCodeSyncCard({
 
       <View style={s.row}>
         <TextInput
-          style={s.input}
+          style={[
+            s.input,
+            {
+              borderColor: C.inputBorder,
+              color: C.ink,
+              backgroundColor: C.inputBg,
+            },
+          ]}
           value={username}
           onChangeText={setUsername}
           placeholder="Public LeetCode username"
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={C.muted}
           autoCapitalize="none"
           autoCorrect={false}
           editable={!loading}
         />
         <Pressable
-          style={[s.syncBtn, loading && s.syncBtnDisabled]}
+          style={[s.syncBtn, { backgroundColor: C.primary }, loading && s.syncBtnDisabled]}
           onPress={handleSync}
           disabled={loading}
         >
@@ -142,25 +127,17 @@ export function LeetCodeSyncCard({
         </Pressable>
       </View>
 
-      {statusNote ? <Text style={s.statusNote}>{statusNote}</Text> : null}
-
-      <LeetCodePreviewModal
-        visible={previewVisible}
-        candidates={candidates}
-        saving={saving}
-        onClose={() => setPreviewVisible(false)}
-        onAppend={handleAppend}
-      />
+      {statusNote ? (
+        <Text style={[s.statusNote, { color: C.primary }]}>{statusNote}</Text>
+      ) : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: C.line,
     padding: 16,
     marginBottom: 18,
   },
@@ -173,11 +150,9 @@ const s = StyleSheet.create({
   title: {
     fontSize: 15,
     fontWeight: '800',
-    color: C.ink,
   },
   subtitle: {
     fontSize: 12,
-    color: C.muted,
     marginTop: 3,
     lineHeight: 17,
   },
@@ -191,18 +166,14 @@ const s = StyleSheet.create({
     flex: 1,
     minHeight: 46,
     borderWidth: 1,
-    borderColor: C.line,
     borderRadius: 10,
     paddingHorizontal: 12,
-    color: C.ink,
-    backgroundColor: '#F8FAFC',
     fontSize: 13.5,
   },
   syncBtn: {
     minHeight: 46,
     paddingHorizontal: 14,
     borderRadius: 10,
-    backgroundColor: C.primary,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -218,7 +189,6 @@ const s = StyleSheet.create({
   statusNote: {
     marginTop: 10,
     fontSize: 12,
-    color: C.primary,
     fontWeight: '600',
   },
 });

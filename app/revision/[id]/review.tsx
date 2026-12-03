@@ -9,11 +9,13 @@ import { ErrorState } from '../../../components/common/ErrorState';
 import { useRevisionContext } from '../../../hooks/useRevisionContext';
 import { markRevisionReviewed } from '../../../services/revisionService';
 import { COLORS as C } from '../../../constants/topics';
+import { useThemeColors } from '../../../constants/theme';
 
 export default function Review() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, loading, error, retry } = useRevisionContext(id);
   const [saving, setSaving] = useState(false);
+  const { C: T } = useThemeColors();
 
   if (loading) return <LoadingState label="Loading your previous work..." />;
   if (error || !data) return <ErrorState message={error ?? 'Revision not found.'} onRetry={retry} />;
@@ -48,17 +50,17 @@ export default function Review() {
   };
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.content}>
+    <ScrollView style={[ui.screen, { backgroundColor: T.bg }]} contentContainerStyle={ui.content}>
       <RevisionProgressHeader step={1} />
       <Pill text={`REVISION ${data.revision.revisionNumber} OF 10`} tone="purple" />
-      <Text style={ui.title}>{p.name}</Text>
-      <Text style={ui.subtitle}>
+      <Text style={[ui.title, { color: T.ink }]}>{p.name}</Text>
+      <Text style={[ui.subtitle, { color: T.muted }]}>
         {p.platform} · {p.difficulty} · {p.topic}
         {p.subtopic ? ` / ${p.subtopic}` : ''}
       </Text>
-      {p.pattern ? <Text style={ui.subtitle}>Pattern: {p.pattern}</Text> : null}
+      {p.pattern ? <Text style={[ui.subtitle, { color: T.muted }]}>Pattern: {p.pattern}</Text> : null}
       {p.userNotes && p.userNotes !== 'Original solution saved during study.' ? (
-        <Text style={ui.subtitle}>{p.userNotes}</Text>
+        <Text style={[ui.subtitle, { color: T.muted }]}>{p.userNotes}</Text>
       ) : null}
 
       {p.url && (
@@ -69,7 +71,7 @@ export default function Review() {
         />
       )}
 
-      <Text style={[ui.label, { marginTop: 24, marginBottom: 8 }]}>ORIGINAL SOLUTION REVIEW</Text>
+      <Text style={[ui.label, { marginTop: 24, marginBottom: 8, color: T.muted }]}>ORIGINAL SOLUTION REVIEW</Text>
       <PreviousSolutionCard solution={data.previousSolution} problemUrl={p.url} />
 
       <View style={{ marginTop: 24 }}>

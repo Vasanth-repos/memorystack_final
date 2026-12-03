@@ -3,37 +3,39 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { PracticeProblem } from '../../types/revision';
 import { Pill, ui } from '../UI';
 import { COLORS as C } from '../../constants/topics';
+import { useThemeColors } from '../../constants/theme';
 import { Zap, BookOpen, Layers } from 'lucide-react-native';
 
 export function PracticeProblemCard({ problem }: { problem: PracticeProblem }) {
+  const { C: T } = useThemeColors();
   const tone = problem.difficulty === 'Easy' ? 'green' : problem.difficulty === 'Medium' ? 'orange' : 'purple';
 
   return (
     <View style={s.container}>
       {/* Title and Difficulty */}
       <View style={s.header}>
-        <Text style={s.title}>{problem.title}</Text>
+        <Text style={[s.title, { color: T.ink }]}>{problem.title}</Text>
         <Pill text={problem.difficulty} tone={tone} />
       </View>
 
       {/* Topic & Algorithmic Pattern */}
       <View style={s.topicRow}>
-        <Layers size={14} color={C.primary} style={{ marginRight: 5 }} />
-        <Text style={s.meta}>
+        <Layers size={14} color={T.primary} style={{ marginRight: 5 }} />
+        <Text style={[s.meta, { color: T.muted }]}>
           {problem.topic}{problem.pattern ? ` · ${problem.pattern}` : ''}
           {problem.subtopic ? ` (${problem.subtopic})` : ''}
         </Text>
       </View>
 
       {/* Problem Statement */}
-      <Text style={s.statement}>{problem.statement}</Text>
+      <Text style={[s.statement, { color: T.ink }]}>{problem.statement}</Text>
 
       {/* Constraints */}
       {problem.constraints && problem.constraints.length > 0 && (
         <View style={s.section}>
-          <Text style={s.heading}>Constraints</Text>
+          <Text style={[s.heading, { color: T.ink }]}>Constraints</Text>
           {problem.constraints.map((x, i) => (
-            <Text key={i} style={s.constraintItem}>• {x}</Text>
+            <Text key={i} style={[s.constraintItem, { color: T.muted }]}>• {x}</Text>
           ))}
         </View>
       )}
@@ -41,19 +43,19 @@ export function PracticeProblemCard({ problem }: { problem: PracticeProblem }) {
       {/* Examples */}
       {problem.examples && problem.examples.length > 0 && (
         <View style={s.section}>
-          <Text style={s.heading}>Examples</Text>
+          <Text style={[s.heading, { color: T.ink }]}>Examples</Text>
           {problem.examples.map((x, i) => (
-            <View key={i} style={s.exampleCard}>
-              <Text style={s.codeLine}>
-                <Text style={{ fontWeight: '700', color: '#475569' }}>Input: </Text>
+            <View key={i} style={[s.exampleCard, { backgroundColor: T.card, borderColor: T.line }]}>
+              <Text style={[s.codeLine, { color: T.ink }]}>
+                <Text style={{ fontWeight: '700', color: T.muted }}>Input: </Text>
                 {x.input}
               </Text>
-              <Text style={s.codeLine}>
-                <Text style={{ fontWeight: '700', color: '#475569' }}>Output: </Text>
+              <Text style={[s.codeLine, { color: T.ink }]}>
+                <Text style={{ fontWeight: '700', color: T.muted }}>Output: </Text>
                 {x.output}
               </Text>
               {x.explanation && (
-                <Text style={s.exampleExplanation}>{x.explanation}</Text>
+                <Text style={[s.exampleExplanation, { color: T.muted }]}>{x.explanation}</Text>
               )}
             </View>
           ))}

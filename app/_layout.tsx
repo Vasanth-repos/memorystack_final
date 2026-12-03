@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { COLORS } from '../constants/topics';
+import { useThemeColors } from '../constants/theme';
 import { todayInTimeZone } from '../lib/dateOnly';
 import { registerForNotifications } from '../lib/notifications';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -46,6 +47,7 @@ export default function RootLayout() {
   const user = useStore(s => s.user);
   const revisions = useStore(s => s.revisions);
   const hour = useStore(s => s.notificationHour);
+  const { dark, C: theme } = useThemeColors();
 
   useEffect(() => {
     hydrate();
@@ -129,11 +131,11 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: '#fff' },
-          headerTintColor: COLORS.ink,
+          headerStyle: { backgroundColor: theme.card },
+          headerTintColor: theme.ink,
           headerShadowVisible: false,
         }}
       >
