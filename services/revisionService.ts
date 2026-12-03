@@ -5,6 +5,7 @@ import { useStore } from '../store/useStore';
 import type { PracticeProblem, PreviousSolutionSnapshot, RevisionContext } from '../types/revision';
 import type { SupportedLanguage } from '../types/problem';
 import { getCachedRevisionContext } from './revisionCache';
+import { findLeetCodeDetail } from '../lib/leetcodeDetailsLookup';
 import {
   generateDynamicPracticeProblem,
   type PracticeProblemWithJudge,
@@ -123,6 +124,8 @@ export function buildLocalRevisionContext(revisionId: string): RevisionContext {
     prevSolution = getDemoPreviousSolution(problem.name, problem.topic, problem.pattern);
   }
 
+  const detail = findLeetCodeDetail({ url: problem.url, name: problem.name });
+
   const context: RevisionContext = {
     revision: {
       id: rev.id,
@@ -143,6 +146,9 @@ export function buildLocalRevisionContext(revisionId: string): RevisionContext {
       pattern: problem.pattern,
       url: problem.url ?? null,
       userNotes: problem.explanation || 'Original solution saved during study.',
+      statement: detail?.st || null,
+      referenceSolution: detail?.sol || null,
+      referenceExplanation: detail?.exp || null,
     },
     previousSolution: prevSolution,
     practiceProblemId: `practice-${rev.id}`,
@@ -167,6 +173,7 @@ function resolveProblemMetaForRevision(
       subtopic: storeProblem.subtopic,
       pattern: storeProblem.pattern,
       difficulty: storeProblem.difficulty,
+      url: storeProblem.url,
     };
   }
 
@@ -178,6 +185,7 @@ function resolveProblemMetaForRevision(
       subtopic: ctx.originalProblem.subtopic ?? undefined,
       pattern: ctx.originalProblem.pattern ?? undefined,
       difficulty: ctx.originalProblem.difficulty ?? undefined,
+      url: ctx.originalProblem.url ?? undefined,
     };
   }
 

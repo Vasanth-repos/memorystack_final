@@ -16,7 +16,7 @@ import {
 } from '../lib/userStorageKeys.ts';
 import { evaluateCodeSubmission } from '../lib/codeEvaluator.ts';
 import { analyzeComplexity } from '../lib/complexityAnalyzer.ts';
-import { generateDynamicPracticeProblem } from '../services/practiceProblemGenerator.ts';
+import { generateDynamicPracticeProblem, generateTemplatePracticeProblem } from '../services/practiceProblemGenerator.ts';
 import { searchLocalCatalog } from '../lib/localCatalogSearch.ts';
 import { REVISION_INTERVALS } from '../constants/topics.ts';
 import { generateRevisionSchedule, withOverdue } from '../lib/spacedRepetition.ts';
@@ -146,7 +146,7 @@ test('all 8 practice templates expose empty starter stubs (no solution leaks) an
   ];
 
   for (const meta of templates) {
-    const prob = generateDynamicPracticeProblem(`rev-${meta.topic}`, meta);
+    const prob = generateTemplatePracticeProblem(`rev-${meta.topic}`, meta);
 
     // Starter code must NOT leak reference algorithmic solution logic
     assert.ok(prob.starterCode.python?.includes('# Write your code here'));

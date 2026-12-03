@@ -1,5 +1,6 @@
 import type { PracticeProblem } from '../types/revision';
 import type { SupportedLanguage } from '../types/problem';
+import { findLeetCodeDetail } from '../lib/leetcodeDetailsLookup.ts';
 
 export interface GeneratedJudgeData {
   practiceProblemId: string;
@@ -619,12 +620,18 @@ export function matchTemplateKey(
   return 'two_sum';
 }
 
-/**
- * Generate a rich, verified practice problem matching any revision
- */
-export function generateDynamicPracticeProblem(
+export interface ProblemGeneratorMeta {
+  name?: string;
+  topic?: string;
+  subtopic?: string;
+  pattern?: string;
+  difficulty?: string;
+  url?: string | null;
+}
+
+export function generateTemplatePracticeProblem(
   revisionId: string,
-  problemMeta?: { name?: string; topic?: string; subtopic?: string; pattern?: string; difficulty?: string }
+  problemMeta?: ProblemGeneratorMeta
 ): PracticeProblemWithJudge {
   const name = problemMeta?.name || 'Two Sum';
   const topic = problemMeta?.topic || 'Arrays';
@@ -633,12 +640,102 @@ export function generateDynamicPracticeProblem(
 
   const key = matchTemplateKey(name, topic, pattern, subtopic);
   const templateFn = DSA_TEMPLATES[key] || DSA_TEMPLATES['two_sum'];
-
   const generated = templateFn(revisionId);
 
   return {
     ...generated,
     basedOnProblem: problemMeta?.name || generated.title,
     checkerType: generated.checkerType ?? 'trimmed',
+  };
+}
+
+function inferComplexity(key: string): { time: string; space: string } {
+  switch (key) {
+    case 'backtracking':
+      return { time: 'O(n!)', space: 'O(n)' };
+    case 'binary_search':
+      return { time: 'O(log n)', space: 'O(1)' };
+    case 'intervals':
+      return { time: 'O(n log n)', space: 'O(n)' };
+    case 'graphs':
+      return { time: 'O(V + E)', space: 'O(V + E)' };
+    case 'bit_manipulation':
+      return { time: 'O(n)', space: 'O(1)' };
+    default:
+      return { time: 'O(n)', space: 'O(n)' };
+  }
+}
+
+/**
+ * Generate an exact problem (from preprocessed HF LeetCode dataset) or rich fallback template
+ */
+export function generateDynamicPracticeProblem(
+  revisionId: string,
+  problemMeta?: ProblemGeneratorMeta
+): PracticeProblemWithJudge {
+  const fallback = generateTemplatePracticeProblem(revisionId, problemMeta);
+  const detail = findLeetCodeDetail({
+    url: problemMeta?.url,
+    name: problemMeta?.name,
+  });
+
+  if (!detail || !detail.st) {
+    return fallback;
+  }
+
+  const key = matchTemplateKey(
+    detail.t,
+    detail.tp[0] || problemMeta?.topic || '',
+    problemMeta?.pattern || '',
+    detail.tp[1] || problemMeta?.subtopic || ''
+  );
+  const complexity = inferComplexity(key);
+
+  const visibleTests =
+    detail.vt.length > 0
+      ? detail.vt
+      : detail.ex.length > 0
+        ? detail.ex.map(x => ({ input: x.input, expectedOutput: x.output }))
+        : fallback.visibleTests;
+
+  const hiddenTests =
+    detail.ht.length > 0
+      ? detail.ht
+      : visibleTests.length > 0
+        ? visibleTests
+        : fallback.hiddenTests;
+
+  return {
+    id: `practice-${revisionId}`,
+    revisionId,
+    title: detail.t,
+    statement: detail.st,
+    difficulty: detail.d,
+    topic: detail.tp[0] || problemMeta?.topic || 'Algorithms',
+    subtopic: detail.tp[1] || problemMeta?.subtopic || null,
+    pattern: problemMeta?.pattern && problemMeta.pattern !== 'Standard Pattern'
+      ? problemMeta.pattern
+      : detail.tp[1] || detail.tp[0] || 'Core Pattern',
+    basedOnProblem: problemMeta?.name || detail.t,
+    inputFormat: visibleTests[0]?.input ?? null,
+    outputFormat: visibleTests[0]?.expectedOutput ?? null,
+    constraints: detail.c,
+    examples: detail.ex,
+    expectedTimeComplexity: complexity.time,
+    expectedSpaceComplexity: complexity.space,
+    starterCode: {
+      python: detail.sc,
+      cpp: `// Write your C++ solution for ${detail.t}\nclass Solution {\npublic:\n    // See Python starter signature\n};`,
+      java: `// Write your Java solution for ${detail.t}\nclass Solution {\n    // See Python starter signature\n}`,
+    },
+    allowedLanguages: ['python', 'cpp', 'java'],
+    visibleTests,
+    hiddenTests,
+    checkerType: 'trimmed',
+    referenceSolutions: {
+      python: detail.sol,
+      cpp: '',
+      java: '',
+    },
   };
 }

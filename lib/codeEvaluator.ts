@@ -369,6 +369,8 @@ export function transpilePythonToExecutable(source: string): {
         )
         .replace(/([a-zA-Z0-9_]+)\.sort\(\s*\)/g, '$1.sort((__a, __b) => __a - __b)')
         .replace(/([a-zA-Z0-9_]+)\[:\]/g, '$1.slice()')
+        .replace(/([a-zA-Z0-9_]+)\[(\d+):\]/g, '$1.slice($2)')
+        .replace(/([a-zA-Z0-9_]+)\[:(\d+)\]/g, '$1.slice(0, $2)')
         .replace(/\blist\(([^()]+)\)/g, 'Array.from($1)')
         .replace(/\.pop\(\s*0\s*\)/g, '.shift()')
         .replace(/([a-zA-Z0-9_]+)\[-(\d+)\]/g, '$1[$1.length - $2]');
@@ -522,6 +524,8 @@ export function transpilePythonToExecutable(source: string): {
       const max = (...args) => args.length === 1 && Array.isArray(args[0]) ? Math.max(...args[0]) : Math.max(...args);
       const sum = (arr) => arr.reduce((a, b) => a + b, 0);
       const abs = Math.abs;
+      const xor = (a, b) => a ^ b;
+      const reduce = (fn, arr, init) => init !== undefined ? arr.reduce(fn, init) : arr.reduce(fn);
       const __enum = (seq) => Array.from(seq).entries();
       const __bool = (v) => Array.isArray(v) ? v.length > 0 : (v !== null && v !== undefined && typeof v === 'object' ? Object.keys(v).length > 0 : Boolean(v));
 

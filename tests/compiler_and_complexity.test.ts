@@ -198,3 +198,35 @@ test('practice problem generator produces valid problems across DSA patterns', (
     assert.ok(problem.expectedSpaceComplexity);
   }
 });
+
+test('preprocessed HF dataset prevents content mismatch across LeetCode problems', () => {
+  const perm = generateDynamicPracticeProblem('rev-perm', {
+    name: 'Permutations',
+    topic: 'Array',
+    subtopic: 'Backtracking',
+    url: 'https://leetcode.com/problems/permutations',
+  });
+  assert.equal(perm.title, 'Permutations');
+  assert.ok(perm.statement.toLowerCase().includes('permutations'));
+  assert.ok(perm.starterCode.python?.includes('def permute'));
+  assert.ok(perm.constraints.some(c => c.includes('-10 <= nums[i] <= 10')));
+  assert.ok(perm.examples.length >= 2);
+  assert.ok((perm.referenceSolutions?.python?.length ?? 0) > 20);
+
+  const zigzag = generateDynamicPracticeProblem('rev-zz', {
+    name: 'Zigzag Conversion',
+    topic: 'String',
+    url: 'https://leetcode.com/problems/zigzag-conversion',
+  });
+  assert.equal(zigzag.title, 'Zigzag Conversion');
+  assert.ok(zigzag.statement.includes('PAYPALISHIRING'));
+  assert.ok(zigzag.starterCode.python?.includes('def convert'));
+
+  const threesum = generateDynamicPracticeProblem('rev-3sum', {
+    name: '3Sum',
+    topic: 'Array',
+    url: 'https://leetcode.com/problems/3sum',
+  });
+  assert.equal(threesum.title, '3Sum');
+  assert.ok(threesum.starterCode.python?.includes('def threeSum'));
+});

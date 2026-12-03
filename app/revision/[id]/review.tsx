@@ -63,6 +63,13 @@ export default function Review() {
         <Text style={[ui.subtitle, { color: T.muted }]}>{p.userNotes}</Text>
       ) : null}
 
+      {p.statement ? (
+        <View style={[ui.card, { backgroundColor: T.card, borderColor: T.line, marginTop: 14 }]}>
+          <Text style={[ui.label, { color: T.muted, marginTop: 0 }]}>PROBLEM STATEMENT</Text>
+          <Text style={{ color: T.ink, fontSize: 13.5, lineHeight: 20 }}>{p.statement}</Text>
+        </View>
+      ) : null}
+
       {p.url && (
         <Button
           outline
@@ -72,7 +79,12 @@ export default function Review() {
       )}
 
       <Text style={[ui.label, { marginTop: 24, marginBottom: 8, color: T.muted }]}>ORIGINAL SOLUTION REVIEW</Text>
-      <PreviousSolutionCard solution={data.previousSolution} problemUrl={p.url} />
+      <PreviousSolutionCard
+        solution={data.previousSolution}
+        problemUrl={p.url}
+        referenceSolution={p.referenceSolution}
+        referenceExplanation={p.referenceExplanation}
+      />
 
       <View style={{ marginTop: 24 }}>
         <Button

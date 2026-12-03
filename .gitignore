@@ -45,6 +45,9 @@ play-store-key.json
 # typescript
 *.tsbuildinfo
 
+# supabase cli temp state
+supabase/.temp/
+
 # generated native folders
 /ios
 /android
