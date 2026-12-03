@@ -77,6 +77,14 @@ export async function fetchRecentLeetCodeSubmissions(
         timestamp
         lang
       }
+      recentSubmissionList(username: $username, limit: $limit) {
+        id
+        title
+        titleSlug
+        timestamp
+        statusDisplay
+        lang
+      }
     }
   `;
 
@@ -87,6 +95,8 @@ export async function fetchRecentLeetCodeSubmissions(
       Accept: 'application/json',
       Origin: 'https://leetcode.com',
       Referer: 'https://leetcode.com',
+      'User-Agent':
+        'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
     },
     body: JSON.stringify({
       query,
@@ -105,6 +115,7 @@ export async function fetchRecentLeetCodeSubmissions(
         submitStats?: { acSubmissionNum?: Array<{ difficulty: string; count: number }> };
       } | null;
       recentAcSubmissionList?: RawLeetCodeSubmission[] | null;
+      recentSubmissionList?: Array<RawLeetCodeSubmission & { statusDisplay?: string }> | null;
     };
     errors?: Array<{ message?: string }>;
   };
@@ -119,12 +130,17 @@ export async function fetchRecentLeetCodeSubmissions(
     );
   }
 
-  const list = payload.data?.recentAcSubmissionList;
-  if (!Array.isArray(list)) {
-    return [];
-  }
+  const acList = Array.isArray(payload.data?.recentAcSubmissionList)
+    ? payload.data.recentAcSubmissionList
+    : [];
+  const fallbackAc = Array.isArray(payload.data?.recentSubmissionList)
+    ? payload.data.recentSubmissionList.filter(
+        s => (s.statusDisplay || '').toLowerCase() === 'accepted'
+      )
+    : [];
 
-  if (list.length === 0) {
+  const merged = [...acList, ...fallbackAc];
+  if (merged.length === 0) {
     const totalSolved =
       payload.data.matchedUser.submitStats?.acSubmissionNum?.find(x => x.difficulty === 'All')
         ?.count ?? 0;
@@ -135,7 +151,7 @@ export async function fetchRecentLeetCodeSubmissions(
     }
   }
 
-  return list;
+  return merged;
 }
 
 export async function fetchNewLeetCodeProblems(username: string): Promise<{

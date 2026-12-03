@@ -25,8 +25,17 @@ export async function searchProblems(platform: Platform, query: string, signal?:
   return searchLocalCatalog(platform, query, 10);
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function addSolvedProblem(input: AddSolvedProblemInput): Promise<{ problemId: string; snapshotId: string }> {
-  return invokeEdge<{ problemId: string; snapshotId: string }>('add-solved-problem', input);
+  const sanitized: AddSolvedProblemInput = {
+    ...input,
+    catalogProblemId:
+      input.catalogProblemId && UUID_RE.test(input.catalogProblemId)
+        ? input.catalogProblemId
+        : undefined,
+  };
+  return invokeEdge<{ problemId: string; snapshotId: string }>('add-solved-problem', sanitized);
 }
 
 export async function deleteProblemFromStack(problemId: string): Promise<void> {
