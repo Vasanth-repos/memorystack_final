@@ -13,7 +13,7 @@ import {
 import { router } from 'expo-router';
 import { ChevronDown, ChevronUp, Code2, Link2, Sparkles, Check } from 'lucide-react-native';
 import { Button, ui } from '../../components/UI';
-import { LeetCodeSyncCard } from '../../components/leetcode/LeetCodeSyncCard';
+import { LeetCodeSyncButton } from '../../components/leetcode/LeetCodeSyncButton';
 import { PlatformSelector } from '../../components/problem-search/PlatformSelector';
 import { ProblemAutocomplete } from '../../components/problem-search/ProblemAutocomplete';
 import { LanguageSelector } from '../../components/compiler/LanguageSelector';
@@ -197,7 +197,7 @@ export default function Add() {
         </Text>
 
         {/* Optional LeetCode Sync */}
-        <LeetCodeSyncCard onSynced={() => router.replace('/(tabs)/queue')} />
+        <LeetCodeSyncButton onSynced={() => router.replace('/(tabs)/queue')} />
 
         {/* Platform Picker */}
         <Text style={ui.label}>PLATFORM</Text>

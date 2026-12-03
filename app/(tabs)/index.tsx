@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Empty, Pill, Progress, ui } from '../../components/UI';
+import { LeetCodeSyncButton } from '../../components/leetcode/LeetCodeSyncButton';
 import { ProblemCard } from '../../components/ProblemCard';
 import { COLORS as C } from '../../constants/topics';
 import { todayInTimeZone } from '../../lib/dateOnly';
@@ -99,6 +100,8 @@ export default function Home() {
           }
         />
       </View>
+
+      <LeetCodeSyncButton onSynced={() => router.push('/(tabs)/queue')} />
 
       <View style={s.metrics}>
         <View style={s.metric}>
