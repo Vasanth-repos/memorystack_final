@@ -10,6 +10,7 @@ import type {
   UserProfile,
 } from '../types';
 import type { SupportedLanguage } from '../types/problem';
+import type { LeetCodeSyncCandidate } from '../lib/leetcodeSyncHelpers';
 import { generateRevisionSchedule, withOverdue } from '../lib/spacedRepetition';
 import { updateMemoryStrength } from '../lib/memoryStrength';
 import { todayInTimeZone } from '../lib/dateOnly';
@@ -109,6 +110,7 @@ interface PersistedUserBucket {
   strengths: MemoryStrength[];
   recommendations: Recommendation[];
   pendingSyncQueue: PendingSyncItem[];
+  leetcodeSolved: LeetCodeSyncCandidate[];
   notificationHour: number;
   darkMode: boolean;
   lastSyncedAt?: string | null;
@@ -125,6 +127,7 @@ interface State {
   strengths: MemoryStrength[];
   recommendations: Recommendation[];
   pendingSyncQueue: PendingSyncItem[];
+  leetcodeSolved: LeetCodeSyncCandidate[];
   notificationHour: number;
   darkMode: boolean;
   setUser: (u: UserProfile | null) => void;
@@ -144,6 +147,8 @@ interface State {
   removePendingSyncIds: (ids: string[]) => void;
   addProblem: (input: AddProblemInput) => Problem;
   deleteProblem: (problemId: string) => void;
+  addLeetCodeSolvedItems: (items: LeetCodeSyncCandidate[]) => number;
+  removeLeetCodeSolvedItem: (titleSlug: string) => void;
   completeRevision: (
     id: string,
     data: {
@@ -170,6 +175,7 @@ const buildBucketSnapshot = (s: State): PersistedUserBucket | null => {
     strengths: s.strengths,
     recommendations: s.recommendations,
     pendingSyncQueue: s.pendingSyncQueue,
+    leetcodeSolved: s.leetcodeSolved,
     notificationHour: s.notificationHour,
     darkMode: s.darkMode,
     lastSyncedAt: s.lastSyncedAt,
@@ -215,6 +221,7 @@ async function loadUserBucket(
         strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
         recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
         pendingSyncQueue: Array.isArray(parsed.pendingSyncQueue) ? parsed.pendingSyncQueue : [],
+        leetcodeSolved: Array.isArray(parsed.leetcodeSolved) ? parsed.leetcodeSolved : [],
         notificationHour: typeof parsed.notificationHour === 'number' ? parsed.notificationHour : 9,
         darkMode: Boolean(parsed.darkMode),
         lastSyncedAt: parsed.lastSyncedAt ?? null,
@@ -231,6 +238,7 @@ async function loadUserBucket(
     strengths: [],
     recommendations: [],
     pendingSyncQueue: [],
+    leetcodeSolved: [],
     notificationHour: 9,
     darkMode: false,
     lastSyncedAt: null,
@@ -277,6 +285,7 @@ export const useStore = create<State>((set, get) => ({
   strengths: [],
   recommendations: [],
   pendingSyncQueue: [],
+  leetcodeSolved: [],
   notificationHour: 9,
   darkMode: false,
 
@@ -323,6 +332,7 @@ export const useStore = create<State>((set, get) => ({
           strengths: [],
           recommendations: [],
           pendingSyncQueue: [],
+          leetcodeSolved: [],
           lastSyncedAt: null,
         });
         return;
@@ -357,6 +367,7 @@ export const useStore = create<State>((set, get) => ({
         strengths: [],
         recommendations: [],
         pendingSyncQueue: [],
+        leetcodeSolved: [],
         lastSyncedAt: null,
       });
     } catch {
@@ -368,6 +379,7 @@ export const useStore = create<State>((set, get) => ({
         strengths: [],
         recommendations: [],
         pendingSyncQueue: [],
+        leetcodeSolved: [],
       });
     }
   },
@@ -400,6 +412,7 @@ export const useStore = create<State>((set, get) => ({
       strengths: [],
       recommendations: [],
       pendingSyncQueue: [],
+      leetcodeSolved: [],
       syncing: false,
       lastSyncedAt: null,
       syncError: null,
@@ -514,6 +527,38 @@ export const useStore = create<State>((set, get) => ({
     persist(get);
   },
 
+  addLeetCodeSolvedItems: items => {
+    if (items.length === 0) return 0;
+    let addedCount = 0;
+    set(s => {
+      const existingBySlug = new Set(s.leetcodeSolved.map(x => x.titleSlug.toLowerCase()));
+      const nextNew: LeetCodeSyncCandidate[] = [];
+      for (const item of items) {
+        const slug = item.titleSlug.toLowerCase();
+        if (!existingBySlug.has(slug)) {
+          existingBySlug.add(slug);
+          nextNew.push(item);
+          addedCount += 1;
+        }
+      }
+      if (nextNew.length === 0) return s;
+      const merged = [...nextNew, ...s.leetcodeSolved].sort((a, b) =>
+        b.solvedDate.localeCompare(a.solvedDate)
+      );
+      return { leetcodeSolved: merged };
+    });
+    if (addedCount > 0) persist(get);
+    return addedCount;
+  },
+
+  removeLeetCodeSolvedItem: titleSlug => {
+    const clean = titleSlug.toLowerCase();
+    set(s => ({
+      leetcodeSolved: s.leetcodeSolved.filter(x => x.titleSlug.toLowerCase() !== clean),
+    }));
+    persist(get);
+  },
+
   completeRevision: (id, data) => {
     const today = todayInTimeZone();
     const rev = get().revisions.find(r => r.id === id);
@@ -586,6 +631,7 @@ export const useStore = create<State>((set, get) => ({
       strengths: [],
       recommendations: [],
       pendingSyncQueue: [],
+      leetcodeSolved: [],
       notificationHour: 9,
       darkMode: false,
     });

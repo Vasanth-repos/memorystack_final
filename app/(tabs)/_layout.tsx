@@ -1,6 +1,6 @@
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect } from 'react';
-import { BarChart3, Home, ListChecks, PlusCircle, UserRound } from 'lucide-react-native';
+import { BarChart3, Code2, Home, ListChecks, PlusCircle, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '../../constants/theme';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -41,7 +41,7 @@ export default function TabsLayout() {
           borderTopColor: C.line,
         },
         tabBarLabelStyle: {
-          fontSize: 10,
+          fontSize: 9.5,
           fontWeight: '700',
         },
       }}
@@ -65,6 +65,13 @@ export default function TabsLayout() {
         options={{
           title: 'Add',
           tabBarIcon: ({ color }) => <PlusCircle color={color} size={25} />,
+        }}
+      />
+      <Tabs.Screen
+        name="leetcode"
+        options={{
+          title: 'LeetCode',
+          tabBarIcon: ({ color }) => <Code2 color={color} size={22} />,
         }}
       />
       <Tabs.Screen

@@ -103,7 +103,7 @@ export default function Home() {
         />
       </View>
 
-      <LeetCodeSyncButton onSynced={() => router.push('/(tabs)/queue')} />
+      <LeetCodeSyncButton onSynced={() => router.push('/(tabs)/leetcode')} />
 
       <View style={s.metrics}>
         <View style={[s.metric, { backgroundColor: T.card, borderColor: T.line }]}>

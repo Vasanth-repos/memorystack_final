@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   enrichAndFilterSubmissions,
+  enrichSubmissions,
   extractLeetCodeSlug,
+  isCandidateInStack,
   mapLeetCodeLanguage,
   normalizeLeetCodeUsername,
   timestampToLocalDate,
@@ -50,4 +52,9 @@ test('enrichAndFilterSubmissions enriches from catalog and deduplicates against 
   assert.equal(result[0].url, 'https://leetcode.com/problems/zigzag-conversion');
   assert.equal(result[0].language, 'cpp');
   assert.equal(result[0].catalogProblemId, 'lc-6');
+
+  const allEnriched = enrichSubmissions(submissions, 'UTC');
+  assert.equal(allEnriched.length, 3);
+  assert.equal(isCandidateInStack(allEnriched[0], existing), true);
+  assert.equal(isCandidateInStack(allEnriched[1], existing), false);
 });

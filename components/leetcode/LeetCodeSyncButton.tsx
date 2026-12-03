@@ -13,12 +13,11 @@ import {
 import { ExternalLink, RefreshCw, X } from 'lucide-react-native';
 import { useThemeColors } from '../../constants/theme';
 import {
-  appendSyncedLeetCodeProblems,
-  fetchNewLeetCodeProblems,
   getSavedLeetCodeUsername,
   LeetCodePrivacyError,
   normalizeLeetCodeUsername,
   saveLeetCodeUsername,
+  syncToLeetCodeSolvedTab,
 } from '../../services/leetcodeSyncService';
 import { useStore } from '../../store/useStore';
 
@@ -58,26 +57,20 @@ export function LeetCodeSyncButton({
 
     try {
       await saveLeetCodeUsername(userId, clean);
-      const { candidates: found, totalFetched } = await fetchNewLeetCodeProblems(clean);
+      const { fetched, addedToTab } = await syncToLeetCodeSolvedTab(clean);
 
-      if (totalFetched === 0) {
+      if (fetched === 0) {
         setStatusNote(`No recent accepted submissions found for "${clean}".`);
         return;
       }
 
-      if (found.length === 0) {
-        setStatusNote(`All ${totalFetched} recent accepted problems are already in your stack.`);
-        return;
-      }
-
-      const { added, queued } = await appendSyncedLeetCodeProblems(found);
       setModalOpen(false);
       const msg =
-        queued > 0
-          ? `Added ${added} new solved problem${added === 1 ? '' : 's'} to your revision stack (${queued} queued for cloud sync).`
-          : `Added ${added} new solved problem${added === 1 ? '' : 's'} to your revision stack.`;
-      Alert.alert('LeetCode Sync Complete', msg);
-      onSynced?.(added);
+        addedToTab > 0
+          ? `Added ${addedToTab} solved problem${addedToTab === 1 ? '' : 's'} to the LeetCode Solved tab. Select which ones to import to your Revision Queue.`
+          : `Synced ${fetched} solved problem${fetched === 1 ? '' : 's'} in your LeetCode Solved tab.`;
+      Alert.alert('Added to LeetCode Solved', msg);
+      onSynced?.(addedToTab);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Unable to reach LeetCode right now.';
       if (e instanceof LeetCodePrivacyError) {
@@ -118,7 +111,7 @@ export function LeetCodeSyncButton({
               </Pressable>
             </View>
             <Text style={[s.dialogSub, { color: C.muted }]}>
-              Enter your public LeetCode username. New accepted submissions will be added directly to your revision stack.
+              Enter your public LeetCode username to add solved problems into the LeetCode Solved tab, then choose which ones to import to your Revision Queue.
             </Text>
 
             <TextInput
@@ -169,7 +162,7 @@ export function LeetCodeSyncButton({
               {loading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={s.fetchBtnText}>Sync & Add to Stack</Text>
+                <Text style={s.fetchBtnText}>Fetch to LeetCode Tab</Text>
               )}
             </Pressable>
           </View>

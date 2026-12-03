@@ -1,22 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   enrichAndFilterSubmissions,
+  enrichSubmissions,
   extractLeetCodeSlug,
+  isCandidateInStack,
   mapLeetCodeLanguage,
   normalizeLeetCodeUsername,
   timestampToLocalDate,
   type LeetCodeSyncCandidate,
   type RawLeetCodeSubmission,
 } from '../lib/leetcodeSyncHelpers';
+import { todayInTimeZone } from '../lib/dateOnly';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useStore } from '../store/useStore';
-import type { AddSolvedProblemInput } from '../types/problem';
+import type { AddSolvedProblemInput, Difficulty, ProblemCatalogItem } from '../types/problem';
 import { addSolvedProblem } from './problemSearchService';
 import { syncUserDataFromCloud } from './syncService';
 
 export {
   enrichAndFilterSubmissions,
+  enrichSubmissions,
   extractLeetCodeSlug,
+  isCandidateInStack,
   mapLeetCodeLanguage,
   normalizeLeetCodeUsername,
   timestampToLocalDate,
@@ -171,12 +176,55 @@ export async function fetchNewLeetCodeProblems(username: string): Promise<{
   return { candidates, totalFetched: submissions.length };
 }
 
+/**
+ * Fetches solved problems from LeetCode and saves them ONLY in the
+ * "LeetCode Solved" tab store (never adds directly to the revision queue).
+ */
+export async function syncToLeetCodeSolvedTab(username: string): Promise<{
+  fetched: number;
+  addedToTab: number;
+}> {
+  const submissions = await fetchRecentLeetCodeSubmissions(username, 20);
+  const enriched = enrichSubmissions(submissions);
+  const addedToTab = useStore.getState().addLeetCodeSolvedItems(enriched);
+  return { fetched: enriched.length, addedToTab };
+}
+
+/**
+ * Adds a catalog problem directly to the "LeetCode Solved" tab list
+ * without adding it to the revision queue until explicitly imported.
+ */
+export function addCatalogProblemToLeetCodeSolved(
+  item: ProblemCatalogItem,
+  solvedDate = todayInTimeZone()
+): number {
+  const rawDiff = item.difficulty;
+  const difficulty: Exclude<Difficulty, 'Unknown'> =
+    rawDiff === 'Easy' || rawDiff === 'Medium' || rawDiff === 'Hard' ? rawDiff : 'Medium';
+  const topics = item.topics ?? [];
+  const candidate: LeetCodeSyncCandidate = {
+    id: `lc-cat-${item.slug}`,
+    title: item.title,
+    titleSlug: item.slug.toLowerCase(),
+    difficulty,
+    topic: topics[0] || 'Algorithms',
+    subtopic: topics[1] || 'General',
+    topics,
+    url: item.url || `https://leetcode.com/problems/${item.slug}`,
+    solvedDate,
+    language: 'python',
+    catalogProblemId: item.id,
+  };
+  return useStore.getState().addLeetCodeSolvedItems([candidate]);
+}
+
 export async function appendSyncedLeetCodeProblems(
   items: LeetCodeSyncCandidate[]
 ): Promise<{ added: number; queued: number }> {
-  if (items.length === 0) return { added: 0, queued: 0 };
-
   const store = useStore.getState();
+  const toImport = items.filter(item => !isCandidateInStack(item, store.problems));
+  if (toImport.length === 0) return { added: 0, queued: 0 };
+
   const currentUser = store.user;
   const canUseCloud = isSupabaseConfigured && Boolean(currentUser) && currentUser?.provider !== 'guest';
 
@@ -249,8 +297,8 @@ export async function appendSyncedLeetCodeProblems(
   };
 
   const CHUNK_SIZE = 5;
-  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
-    await Promise.all(items.slice(i, i + CHUNK_SIZE).map(processItem));
+  for (let i = 0; i < toImport.length; i += CHUNK_SIZE) {
+    await Promise.all(toImport.slice(i, i + CHUNK_SIZE).map(processItem));
   }
 
   if (syncedCloudAny && currentUser) {

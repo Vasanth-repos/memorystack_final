@@ -12,12 +12,11 @@ import {
 import { ExternalLink, RefreshCw } from 'lucide-react-native';
 import { useThemeColors } from '../../constants/theme';
 import {
-  appendSyncedLeetCodeProblems,
-  fetchNewLeetCodeProblems,
   getSavedLeetCodeUsername,
   LeetCodePrivacyError,
   normalizeLeetCodeUsername,
   saveLeetCodeUsername,
+  syncToLeetCodeSolvedTab,
 } from '../../services/leetcodeSyncService';
 import { useStore } from '../../store/useStore';
 import { Pill } from '../UI';
@@ -57,26 +56,20 @@ export function LeetCodeSyncCard({
 
     try {
       await saveLeetCodeUsername(userId, clean);
-      const { candidates: found, totalFetched } = await fetchNewLeetCodeProblems(clean);
+      const { fetched, addedToTab } = await syncToLeetCodeSolvedTab(clean);
 
-      if (totalFetched === 0) {
+      if (fetched === 0) {
         setStatusNote(`No recent accepted submissions found for "${clean}".`);
         return;
       }
 
-      if (found.length === 0) {
-        setStatusNote(`All ${totalFetched} recent accepted problems are already in your stack.`);
-        return;
-      }
-
-      const { added, queued } = await appendSyncedLeetCodeProblems(found);
       const note =
-        queued > 0
-          ? `Added ${added} problem${added === 1 ? '' : 's'} (${queued} queued for cloud sync).`
-          : `Added ${added} problem${added === 1 ? '' : 's'} to your revision stack.`;
+        addedToTab > 0
+          ? `Added ${addedToTab} solved problem${addedToTab === 1 ? '' : 's'} to the LeetCode Solved tab.`
+          : `Synced ${fetched} solved problem${fetched === 1 ? '' : 's'} in the LeetCode Solved tab.`;
       setStatusNote(note);
-      Alert.alert('LeetCode Sync Complete', note);
-      onSynced?.(added);
+      Alert.alert('Added to LeetCode Solved', note);
+      onSynced?.(addedToTab);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Unable to reach LeetCode right now.';
       if (e instanceof LeetCodePrivacyError) {
@@ -96,7 +89,7 @@ export function LeetCodeSyncCard({
         <View style={{ flex: 1 }}>
           <Text style={[s.title, { color: C.ink }]}>LeetCode Sync</Text>
           <Text style={[s.subtitle, { color: C.muted }]}>
-            Automatically import recent accepted submissions into your revision stack.
+            Fetch recent accepted submissions into the LeetCode Solved tab, then import what you want.
           </Text>
         </View>
         <Pill text="Optional" tone="purple" />

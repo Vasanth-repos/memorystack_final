@@ -199,7 +199,7 @@ export default function Add() {
         </Text>
 
         {/* Optional LeetCode Sync */}
-        <LeetCodeSyncButton onSynced={() => router.replace('/(tabs)/queue')} />
+        <LeetCodeSyncButton onSynced={() => router.push('/(tabs)/leetcode')} />
 
         {/* Platform Picker */}
         <Text style={[ui.label, { color: T.muted }]}>PLATFORM</Text>

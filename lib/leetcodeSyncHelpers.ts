@@ -91,23 +91,27 @@ export function timestampToLocalDate(
   return date.toISOString().slice(0, 10);
 }
 
-export function enrichAndFilterSubmissions(
+export function isCandidateInStack(
+  candidate: Pick<LeetCodeSyncCandidate, 'title' | 'titleSlug'>,
+  existingProblems: Pick<Problem, 'name' | 'platform' | 'url'>[]
+): boolean {
+  const slugLower = candidate.titleSlug.toLowerCase();
+  const titleLower = candidate.title.trim().toLowerCase();
+  for (const p of existingProblems) {
+    const pSlug = extractLeetCodeSlug(p.url);
+    if (pSlug && pSlug === slugLower) return true;
+    if (p.platform === 'LeetCode' && p.name && p.name.trim().toLowerCase() === titleLower) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function enrichSubmissions(
   submissions: RawLeetCodeSubmission[],
-  existingProblems: Pick<Problem, 'name' | 'platform' | 'url'>[],
   timeZone = getDeviceTimeZone()
 ): LeetCodeSyncCandidate[] {
   const catalog = getLeetCodeCatalogBySlug();
-
-  const existingSlugs = new Set<string>();
-  const existingTitles = new Set<string>();
-  for (const p of existingProblems) {
-    const slug = extractLeetCodeSlug(p.url);
-    if (slug) existingSlugs.add(slug);
-    if (p.platform === 'LeetCode' && p.name) {
-      existingTitles.add(p.name.trim().toLowerCase());
-    }
-  }
-
   const seenBatchSlugs = new Set<string>();
   const candidates: LeetCodeSyncCandidate[] = [];
 
@@ -118,10 +122,6 @@ export function enrichAndFilterSubmissions(
 
     const cat = catalog.get(slug);
     const title = cat?.title || sub.title?.trim() || slug;
-    if (existingSlugs.has(slug) || existingTitles.has(title.toLowerCase())) {
-      continue;
-    }
-
     const topics = cat?.topics ?? [];
     const rawDiff = cat?.difficulty;
     const difficulty: Exclude<Difficulty, 'Unknown'> =
@@ -143,4 +143,14 @@ export function enrichAndFilterSubmissions(
   }
 
   return candidates;
+}
+
+export function enrichAndFilterSubmissions(
+  submissions: RawLeetCodeSubmission[],
+  existingProblems: Pick<Problem, 'name' | 'platform' | 'url'>[],
+  timeZone = getDeviceTimeZone()
+): LeetCodeSyncCandidate[] {
+  return enrichSubmissions(submissions, timeZone).filter(
+    candidate => !isCandidateInStack(candidate, existingProblems)
+  );
 }
