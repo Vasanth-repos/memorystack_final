@@ -15,6 +15,7 @@ import {
   appendSyncedLeetCodeProblems,
   fetchNewLeetCodeProblems,
   getSavedLeetCodeUsername,
+  normalizeLeetCodeUsername,
   saveLeetCodeUsername,
   type LeetCodeSyncCandidate,
 } from '../../services/leetcodeSyncService';
@@ -46,11 +47,12 @@ export function LeetCodeSyncButton({
   }, [userId]);
 
   const handleFetch = async () => {
-    const clean = username.trim();
+    const clean = normalizeLeetCodeUsername(username);
     if (!clean) {
       Alert.alert('Username required', 'Enter your public LeetCode username.');
       return;
     }
+    setUsername(clean);
 
     setLoading(true);
     setStatusNote(undefined);

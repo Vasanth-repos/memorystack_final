@@ -39,6 +39,18 @@ function getLeetCodeCatalogBySlug(): Map<string, ProblemCatalogItem> {
   return map;
 }
 
+export function normalizeLeetCodeUsername(raw?: string | null): string {
+  if (!raw) return '';
+  let clean = raw.trim();
+  // Support full profile URLs like https://leetcode.com/u/username/ or https://leetcode.com/username/
+  const urlMatch = clean.match(/leetcode\.com\/(?:u\/)?([^/?#\s]+)/i);
+  if (urlMatch?.[1]) {
+    clean = urlMatch[1];
+  }
+  clean = clean.replace(/^@+/, '').replace(/\/+$/, '').trim();
+  return clean;
+}
+
 export function extractLeetCodeSlug(rawUrl?: string | null): string | null {
   if (!rawUrl) return null;
   const match = rawUrl.toLowerCase().match(/leetcode\.com\/problems\/([a-z0-9-]+)/i);

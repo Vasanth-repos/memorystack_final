@@ -4,10 +4,14 @@ import {
   enrichAndFilterSubmissions,
   extractLeetCodeSlug,
   mapLeetCodeLanguage,
+  normalizeLeetCodeUsername,
   timestampToLocalDate,
 } from '../lib/leetcodeSyncHelpers.ts';
 
 test('leetcode sync helpers map language, slug, and timestamp', () => {
+  assert.equal(normalizeLeetCodeUsername(' https://leetcode.com/u/lee215/ '), 'lee215');
+  assert.equal(normalizeLeetCodeUsername('@rahul_dev'), 'rahul_dev');
+  assert.equal(normalizeLeetCodeUsername('leetcode.com/neal_wu'), 'neal_wu');
   assert.equal(mapLeetCodeLanguage('python3'), 'python');
   assert.equal(mapLeetCodeLanguage('cpp'), 'cpp');
   assert.equal(mapLeetCodeLanguage('java'), 'java');

@@ -3,6 +3,7 @@ import {
   enrichAndFilterSubmissions,
   extractLeetCodeSlug,
   mapLeetCodeLanguage,
+  normalizeLeetCodeUsername,
   timestampToLocalDate,
   type LeetCodeSyncCandidate,
   type RawLeetCodeSubmission,
@@ -17,6 +18,7 @@ export {
   enrichAndFilterSubmissions,
   extractLeetCodeSlug,
   mapLeetCodeLanguage,
+  normalizeLeetCodeUsername,
   timestampToLocalDate,
   type LeetCodeSyncCandidate,
   type RawLeetCodeSubmission,
@@ -52,13 +54,22 @@ export async function fetchRecentLeetCodeSubmissions(
   username: string,
   limit = 20
 ): Promise<RawLeetCodeSubmission[]> {
-  const cleanUsername = username.trim();
+  const cleanUsername = normalizeLeetCodeUsername(username);
   if (!cleanUsername) {
     throw new Error('Please enter your public LeetCode username.');
   }
 
   const query = `
     query recentAcSubmissions($username: String!, $limit: Int!) {
+      matchedUser(username: $username) {
+        username
+        submitStats: submitStatsGlobal {
+          acSubmissionNum {
+            difficulty
+            count
+          }
+        }
+      }
       recentAcSubmissionList(username: $username, limit: $limit) {
         id
         title
@@ -73,6 +84,8 @@ export async function fetchRecentLeetCodeSubmissions(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Origin: 'https://leetcode.com',
       Referer: 'https://leetcode.com',
     },
     body: JSON.stringify({
@@ -86,7 +99,13 @@ export async function fetchRecentLeetCodeSubmissions(
   }
 
   const payload = (await response.json()) as {
-    data?: { recentAcSubmissionList?: RawLeetCodeSubmission[] | null };
+    data?: {
+      matchedUser?: {
+        username?: string;
+        submitStats?: { acSubmissionNum?: Array<{ difficulty: string; count: number }> };
+      } | null;
+      recentAcSubmissionList?: RawLeetCodeSubmission[] | null;
+    };
     errors?: Array<{ message?: string }>;
   };
 
@@ -94,9 +113,26 @@ export async function fetchRecentLeetCodeSubmissions(
     throw new Error(payload.errors[0]?.message || 'Could not fetch submissions from LeetCode.');
   }
 
+  if (!payload.data?.matchedUser) {
+    throw new Error(
+      `LeetCode user "${cleanUsername}" was not found. Check spelling or paste your profile URL.`
+    );
+  }
+
   const list = payload.data?.recentAcSubmissionList;
   if (!Array.isArray(list)) {
-    throw new Error(`No public submissions found for "${cleanUsername}". Check the username and try again.`);
+    return [];
+  }
+
+  if (list.length === 0) {
+    const totalSolved =
+      payload.data.matchedUser.submitStats?.acSubmissionNum?.find(x => x.difficulty === 'All')
+        ?.count ?? 0;
+    if (totalSolved > 0) {
+      throw new Error(
+        `Found @${payload.data.matchedUser.username || cleanUsername} (${totalSolved} solved), but LeetCode's public API only returns recent submissions. Submit a problem on LeetCode or add older problems in the Add tab.`
+      );
+    }
   }
 
   return list;
