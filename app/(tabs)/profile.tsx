@@ -150,7 +150,7 @@ export default function Profile() {
       )}
 
       <Text style={[s.section, { color: T.ink }]}>Preferences & Sync</Text>
-      <LeetCodeSyncCard />
+      <LeetCodeSyncCard onSynced={() => router.push('/(tabs)/queue')} />
       <Pressable style={[s.setting, { backgroundColor: T.card, borderBottomColor: T.line }]} onPress={handleManualSync}>
         <RefreshCw color={T.primary} size={20} />
         <View style={{ flex: 1 }}>

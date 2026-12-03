@@ -50,6 +50,13 @@ export async function saveLeetCodeUsername(userId: string, username: string): Pr
   }
 }
 
+export class LeetCodePrivacyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LeetCodePrivacyError';
+  }
+}
+
 export async function fetchRecentLeetCodeSubmissions(
   username: string,
   limit = 20
@@ -145,8 +152,8 @@ export async function fetchRecentLeetCodeSubmissions(
       payload.data.matchedUser.submitStats?.acSubmissionNum?.find(x => x.difficulty === 'All')
         ?.count ?? 0;
     if (totalSolved > 0) {
-      throw new Error(
-        `Found @${payload.data.matchedUser.username || cleanUsername} (${totalSolved} solved), but LeetCode's public API only returns recent submissions. Submit a problem on LeetCode or add older problems in the Add tab.`
+      throw new LeetCodePrivacyError(
+        `Found @${payload.data.matchedUser.username || cleanUsername} (${totalSolved} solved), but LeetCode is hiding recent submissions for this profile. Turn on "Display my submission history" in LeetCode Profile → Settings → Privacy, then tap Sync again.`
       );
     }
   }
@@ -177,7 +184,7 @@ export async function appendSyncedLeetCodeProblems(
   let queued = 0;
   let syncedCloudAny = false;
 
-  for (const item of items) {
+  const processItem = async (item: LeetCodeSyncCandidate) => {
     const addPayload: AddSolvedProblemInput = {
       catalogProblemId: item.catalogProblemId,
       name: item.title,
@@ -239,6 +246,11 @@ export async function appendSyncedLeetCodeProblems(
       });
     }
     added += 1;
+  };
+
+  const CHUNK_SIZE = 5;
+  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+    await Promise.all(items.slice(i, i + CHUNK_SIZE).map(processItem));
   }
 
   if (syncedCloudAny && currentUser) {

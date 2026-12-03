@@ -2,18 +2,20 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { RefreshCw } from 'lucide-react-native';
+import { ExternalLink, RefreshCw } from 'lucide-react-native';
 import { useThemeColors } from '../../constants/theme';
 import {
   appendSyncedLeetCodeProblems,
   fetchNewLeetCodeProblems,
   getSavedLeetCodeUsername,
+  LeetCodePrivacyError,
   normalizeLeetCodeUsername,
   saveLeetCodeUsername,
 } from '../../services/leetcodeSyncService';
@@ -30,6 +32,7 @@ export function LeetCodeSyncCard({
   const [username, setUsername] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusNote, setStatusNote] = useState<string>();
+  const [needsPrivacyToggle, setNeedsPrivacyToggle] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -50,6 +53,7 @@ export function LeetCodeSyncCard({
     setUsername(clean);
     setLoading(true);
     setStatusNote(undefined);
+    setNeedsPrivacyToggle(false);
 
     try {
       await saveLeetCodeUsername(userId, clean);
@@ -75,7 +79,12 @@ export function LeetCodeSyncCard({
       onSynced?.(added);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Unable to reach LeetCode right now.';
-      Alert.alert('LeetCode Sync', msg);
+      if (e instanceof LeetCodePrivacyError) {
+        setNeedsPrivacyToggle(true);
+        setStatusNote(msg);
+      } else {
+        Alert.alert('LeetCode Sync', msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -128,7 +137,20 @@ export function LeetCodeSyncCard({
       </View>
 
       {statusNote ? (
-        <Text style={[s.statusNote, { color: C.primary }]}>{statusNote}</Text>
+        <Text style={[s.statusNote, { color: needsPrivacyToggle ? C.warning : C.primary }]}>
+          {statusNote}
+        </Text>
+      ) : null}
+      {needsPrivacyToggle ? (
+        <Pressable
+          style={[s.privacyBtn, { borderColor: C.line, backgroundColor: C.bg }]}
+          onPress={() => Linking.openURL('https://leetcode.com/profile/')}
+        >
+          <ExternalLink size={14} color={C.primary} />
+          <Text style={[s.privacyBtnText, { color: C.primary }]}>
+            Open LeetCode Privacy Settings
+          </Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -190,5 +212,21 @@ const s = StyleSheet.create({
     marginTop: 10,
     fontSize: 12,
     fontWeight: '600',
+    lineHeight: 17,
+  },
+  privacyBtn: {
+    marginTop: 10,
+    minHeight: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  privacyBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });
