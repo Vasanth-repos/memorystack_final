@@ -16,6 +16,8 @@ import { Eye, EyeOff, LogIn, ShieldCheck, Sparkles, UserCheck, UserPlus } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS as C } from '../../constants/topics';
 import { isSupabaseConfigured } from '../../lib/supabase';
+import { getTurnstileConfig } from '../../lib/turnstile';
+import { TurnstileWidget } from '../../components/TurnstileWidget';
 import {
   signInAsDemoGuest,
   signInWithEmail,
@@ -31,6 +33,9 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const turnstileEnabled = isSupabaseConfigured && getTurnstileConfig().enabled;
 
   const handleGoogleLogin = async () => {
     if (loading || googleLoading) return;
@@ -69,12 +74,15 @@ export default function Login() {
     if (isSignUp && !trimmedName) {
       return Alert.alert('Name Required', 'Please enter your full name.');
     }
+    if (turnstileEnabled && !captchaToken) {
+      return Alert.alert('Verification Required', 'Please complete the "I am not a robot" check first.');
+    }
 
     setLoading(true);
     try {
       const res = isSignUp
-        ? await signUpWithEmail(trimmedName, trimmedEmail, trimmedPass)
-        : await signInWithEmail(trimmedEmail, trimmedPass);
+        ? await signUpWithEmail(trimmedName, trimmedEmail, trimmedPass, captchaToken)
+        : await signInWithEmail(trimmedEmail, trimmedPass, captchaToken);
 
       if (!res.ok) {
         return Alert.alert(isSignUp ? 'Sign Up Failed' : 'Sign In Failed', res.error || 'Try again.');
@@ -94,11 +102,24 @@ export default function Login() {
       router.replace('/(tabs)');
     } finally {
       setLoading(false);
+      // Turnstile tokens are single-use; reset after each submission attempt
+      if (turnstileEnabled) {
+        setCaptchaToken(null);
+        setTurnstileResetKey(k => k + 1);
+      }
     }
   };
 
   const anyBusy = loading || googleLoading;
   const insets = useSafeAreaInsets();
+
+  const switchAuthMode = (signUp: boolean) => {
+    setIsSignUp(signUp);
+    if (turnstileEnabled) {
+      setCaptchaToken(null);
+      setTurnstileResetKey(k => k + 1);
+    }
+  };
 
   return (
     <KeyboardAvoidingView
@@ -163,14 +184,14 @@ export default function Login() {
           <View style={s.tabRow}>
             <Pressable
               style={[s.tabButton, !isSignUp && s.activeTab]}
-              onPress={() => setIsSignUp(false)}
+              onPress={() => switchAuthMode(false)}
             >
               <LogIn size={16} color={!isSignUp ? '#fff' : '#64748B'} style={{ marginRight: 6 }} />
               <Text style={[s.tabText, !isSignUp && s.activeTabText]}>Sign In</Text>
             </Pressable>
             <Pressable
               style={[s.tabButton, isSignUp && s.activeTab]}
-              onPress={() => setIsSignUp(true)}
+              onPress={() => switchAuthMode(true)}
             >
               <UserPlus size={16} color={isSignUp ? '#fff' : '#64748B'} style={{ marginRight: 6 }} />
               <Text style={[s.tabText, isSignUp && s.activeTabText]}>Create Account</Text>
@@ -236,6 +257,13 @@ export default function Login() {
               </Pressable>
             </View>
           </View>
+
+          {turnstileEnabled && (
+            <TurnstileWidget
+              resetKey={turnstileResetKey}
+              onTokenChange={setCaptchaToken}
+            />
+          )}
 
           <Pressable
             style={[s.primaryButton, anyBusy && { opacity: 0.8 }]}

@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { type ErrorBoundaryProps, Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { COLORS } from '../constants/topics';
 import { useThemeColors } from '../constants/theme';
@@ -11,6 +11,7 @@ import { todayInTimeZone } from '../lib/dateOnly';
 import { registerForNotifications } from '../lib/notifications';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { signOutAccount } from '../services/authService';
+import { autoSyncSavedLeetCode } from '../services/leetcodeSyncService';
 import { syncUserDataFromCloud } from '../services/syncService';
 import { supabaseUserToProfile, useStore } from '../store/useStore';
 
@@ -97,6 +98,22 @@ export default function RootLayout() {
       unsub();
     };
   }, [hydrated, user]);
+
+  // Auto-sync saved LeetCode account whenever app opens or returns to foreground
+  useEffect(() => {
+    if (!hydrated || !user?.id) return;
+    autoSyncSavedLeetCode(user.id).catch(() => {});
+
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        autoSyncSavedLeetCode(user.id).catch(() => {});
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, [hydrated, user?.id]);
 
   // Notifications for signed-in user only
   useEffect(() => {

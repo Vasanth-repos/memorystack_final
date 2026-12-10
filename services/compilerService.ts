@@ -134,6 +134,18 @@ export async function submitSolution(input: RunCodeRequest): Promise<SubmissionR
     spaceComplexity: complexity.detectedSpaceComplexity,
   });
 
+  if (canUseCloudCompiler()) {
+    useStore.getState().enqueuePendingSync({
+      kind: 'complete_revision',
+      payload: {
+        revisionId: input.revisionId,
+        practiceProblemId: input.practiceProblemId,
+        language: input.language,
+        sourceCode: input.sourceCode,
+      },
+    });
+  }
+
   let context = await getCachedRevisionContext(input.revisionId, activeUserId);
   if (!context) {
     context = buildLocalRevisionContext(input.revisionId);

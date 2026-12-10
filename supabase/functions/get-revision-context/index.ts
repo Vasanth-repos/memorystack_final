@@ -32,11 +32,12 @@ Deno.serve(async req => {
         .maybeSingle();
       catalogRow = data;
     } else if (p.platform && p.name) {
+      const safeTitle = String(p.name).replace(/[%_\\]/g, '').trim();
       const { data } = await serviceClient
         .from('problem_catalog')
         .select('statement, reference_solution, solution_explanation')
         .eq('platform', p.platform)
-        .ilike('title', p.name)
+        .ilike('title', safeTitle)
         .limit(1)
         .maybeSingle();
       catalogRow = data;

@@ -2,6 +2,7 @@ import * as AuthSession from 'expo-auth-session';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getTurnstileConfig } from '../lib/turnstile';
 import { localUserIdFromEmail } from '../lib/userStorageKeys';
 import {
   DEMO_GUEST_USER,
@@ -169,14 +170,23 @@ export async function signInWithGoogle(): Promise<AuthResult> {
   }
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<AuthResult> {
+export async function signInWithEmail(
+  email: string,
+  password: string,
+  captchaToken?: string | null
+): Promise<AuthResult> {
   const cleanEmail = email.trim().toLowerCase();
+  const cleanCaptcha = captchaToken?.trim();
 
   if (isSupabaseConfigured) {
+    if (getTurnstileConfig().enabled && !cleanCaptcha) {
+      return { ok: false, error: 'Please complete the human verification check.' };
+    }
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
+        options: cleanCaptcha ? { captchaToken: cleanCaptcha } : undefined,
       });
       if (error) return { ok: false, error: error.message };
       if (!data.user || !data.session) {
@@ -207,12 +217,17 @@ export async function signInWithEmail(email: string, password: string): Promise<
 export async function signUpWithEmail(
   fullName: string,
   email: string,
-  password: string
+  password: string,
+  captchaToken?: string | null
 ): Promise<AuthResult> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = fullName.trim();
+  const cleanCaptcha = captchaToken?.trim();
 
   if (isSupabaseConfigured) {
+    if (getTurnstileConfig().enabled && !cleanCaptcha) {
+      return { ok: false, error: 'Please complete the human verification check.' };
+    }
     try {
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
@@ -220,6 +235,7 @@ export async function signUpWithEmail(
         options: {
           data: { full_name: cleanName },
           emailRedirectTo: getGoogleRedirectUri(),
+          ...(cleanCaptcha ? { captchaToken: cleanCaptcha } : {}),
         },
       });
       if (error) return { ok: false, error: error.message };

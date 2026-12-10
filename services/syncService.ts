@@ -43,9 +43,18 @@ export async function flushPendingSync(userId: string): Promise<void> {
           input
         );
         syncedIds.push(item.id);
+      } else if (item.kind === 'complete_revision') {
+        await invokeEdge('submit-solution', item.payload, 25000);
+        syncedIds.push(item.id);
       }
-    } catch {
-      // Stop flushing on transient network outage; remaining items stay queued safely
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      // Drop permanently invalid 4xx payloads so they don't block newer queued items forever;
+      // stop on transient network/5xx errors so items stay safely queued.
+      if (/^(Invalid|Unsupported|Could not add|Problem URL)/i.test(msg)) {
+        syncedIds.push(item.id);
+        continue;
+      }
       break;
     }
   }
@@ -110,7 +119,9 @@ export async function syncUserDataFromCloud(
       ]);
 
       if (problemsRes.error) throw new Error(problemsRes.error.message);
+      if (snapshotsRes.error) throw new Error(snapshotsRes.error.message);
       if (revisionsRes.error) throw new Error(revisionsRes.error.message);
+      if (strengthRes.error) throw new Error(strengthRes.error.message);
 
       // Map most recent successful solution snapshot per problem
       const latestSnapByProblem = new Map<

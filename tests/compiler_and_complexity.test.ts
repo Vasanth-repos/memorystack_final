@@ -230,3 +230,87 @@ test('preprocessed HF dataset prevents content mismatch across LeetCode problems
   assert.equal(threesum.title, '3Sum');
   assert.ok(threesum.starterCode.python?.includes('def threeSum'));
 });
+
+test('multiline python def header passes checkSyntax and captures print stdout', () => {
+  const multilinePy = `class Solution:
+    def twoSum(
+        self,
+        nums,
+        target
+    ):
+        print("checking", target)
+        seen = {}
+        for i, n in enumerate(nums):
+            diff = target - n
+            if diff in seen:
+                return [seen[diff], i]
+            seen[n] = i
+        return []`;
+
+  assert.equal(checkSyntax(multilinePy, 'python').valid, true);
+  const res = evaluateCodeSubmission({
+    language: 'python',
+    sourceCode: multilinePy,
+    tests: [{ input: 'nums = [2, 7, 11, 15], target = 9', expectedOutput: '[0, 1]' }],
+  });
+  assert.equal(res.status, 'accepted');
+  assert.ok(res.compilerOutput.includes('stdout: checking 9'));
+});
+
+test('local C++ and Java transpiler compiles and runs DSA solutions', () => {
+  const cppCode = `class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        unordered_map<int, int> seen;
+        for (int i = 0; i < nums.size(); i++) {
+            int diff = target - nums[i];
+            if (seen.has(diff)) {
+                return {seen.get(diff), i};
+            }
+            seen.set(nums[i], i);
+        }
+        return {};
+    }
+};`;
+
+  // Note: JS object literal `{a, b}` isn't an array in C++, so test standard array return:
+  const cppArrCode = `class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int minP = INT_MAX;
+        int best = 0;
+        for (int p : prices) {
+            minP = min(minP, p);
+            best = max(best, p - minP);
+        }
+        return best;
+    }
+};`;
+
+  const cppRes = evaluateCodeSubmission({
+    language: 'cpp',
+    sourceCode: cppArrCode,
+    tests: [{ input: 'prices = [7, 1, 5, 3, 6, 4]', expectedOutput: '5' }],
+  });
+  assert.equal(cppRes.status, 'accepted');
+
+  const javaCode = `class Solution {
+    public int maxProfit(int[] prices) {
+        int minP = Integer.MAX_VALUE;
+        int best = 0;
+        for (int p : prices) {
+            minP = Math.min(minP, p);
+            best = Math.max(best, p - minP);
+        }
+        return best;
+    }
+}`;
+
+  const javaRes = evaluateCodeSubmission({
+    language: 'java',
+    sourceCode: javaCode,
+    tests: [{ input: 'prices = [7, 1, 5, 3, 6, 4]', expectedOutput: '5' }],
+  });
+  assert.equal(javaRes.status, 'accepted');
+  void cppCode;
+});

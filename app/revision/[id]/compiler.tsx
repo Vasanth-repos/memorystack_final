@@ -1,5 +1,5 @@
 import NetInfo from '@react-native-community/netinfo';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   BackHandler,
@@ -37,6 +37,7 @@ export default function Compiler() {
   const [busy, setBusy] = useState(false);
   const [showProblemDetail, setShowProblemDetail] = useState(false);
   const [result, setResult] = useState<SubmissionResponse>();
+  const scrollRef = useRef<ScrollView>(null);
   const { source, setSource } = useCodeDraft(id, language, data?.starterCode[language] ?? '');
 
   useEffect(() => {
@@ -92,12 +93,13 @@ export default function Compiler() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{ flex: 1, backgroundColor: T.bg }}
     >
       <ScrollView
+        ref={scrollRef}
         style={[ui.screen, { backgroundColor: T.bg }]}
-        contentContainerStyle={[ui.content, { paddingBottom: 40 }]}
+        contentContainerStyle={[ui.content, { paddingBottom: 60 }]}
         keyboardShouldPersistTaps="handled"
       >
         <RevisionProgressHeader step={3} />
@@ -173,7 +175,11 @@ export default function Compiler() {
         {/* Code Editor */}
         <LightweightCodeEditor
           value={source}
+          language={language}
           onChange={setSource}
+          onFocusEditor={() => {
+            setTimeout(() => scrollRef.current?.scrollTo({ y: 210, animated: true }), 120);
+          }}
           onReset={() => setSource(data?.starterCode[language] ?? '')}
         />
 

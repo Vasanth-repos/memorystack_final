@@ -76,7 +76,7 @@ export function checkSyntax(
       }
     }
 
-    if (language === 'python') {
+    if (language === 'python' && stack.length === 0) {
       const trimmedLine = cleanLine.trim();
       if (
         /^(?:def|class|if|elif|else|for|while|try|except|finally|with)\b/.test(
@@ -279,7 +279,29 @@ export function transpilePythonToExecutable(source: string): {
   error?: string;
 } {
   try {
-    const lines = source.split('\n');
+    // Join multi-line statements when parentheses or brackets are open
+    const rawLines = source.split('\n');
+    const lines: string[] = [];
+    let openDepth = 0;
+    let buf = '';
+    for (const raw of rawLines) {
+      const stripped = raw.replace(/#.*$/, '').replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/'(?:\\.|[^'\\])*'/g, "''");
+      if (openDepth > 0) {
+        buf += ' ' + raw.trim();
+      } else {
+        buf = raw;
+      }
+      for (const ch of stripped) {
+        if (ch === '(' || ch === '[') openDepth++;
+        else if ((ch === ')' || ch === ']') && openDepth > 0) openDepth--;
+      }
+      if (openDepth === 0) {
+        lines.push(buf);
+        buf = '';
+      }
+    }
+    if (buf) lines.push(buf);
+
     const convertedLines: string[] = [];
     let methodName = 'solve';
 
@@ -519,6 +541,12 @@ export function transpilePythonToExecutable(source: string): {
       function __step() {
         if (++__stepCount > __MAX_STEPS) throw new Error("TimeLimitExceeded: Infinite loop or excessive execution steps detected.");
       }
+      const __logs = [];
+      const print = (...args) => {
+        if (__logs.length < 50) {
+          __logs.push(args.map(v => (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v))).join(' '));
+        }
+      };
 
       const min = (...args) => args.length === 1 && Array.isArray(args[0]) ? Math.min(...args[0]) : Math.min(...args);
       const max = (...args) => args.length === 1 && Array.isArray(args[0]) ? Math.max(...args[0]) : Math.max(...args);
@@ -531,13 +559,157 @@ export function transpilePythonToExecutable(source: string): {
 
       ${codeBody}
 
-      if (typeof ${methodName} === 'function') {
-        return ${methodName};
+      const __target = typeof ${methodName} === 'function' ? ${methodName} : (typeof solve === 'function' ? solve : null);
+      if (!__target) {
+        throw new Error("No callable solution function found. Expected '${methodName}' or 'solve'.");
       }
-      if (typeof solve === 'function') {
-        return solve;
+      const __wrapped = (...args) => { __logs.length = 0; __stepCount = 0; return __target(...args); };
+      __wrapped.__consumeLogs = () => __logs.splice(0, __logs.length);
+      return __wrapped;
+    `;
+
+    const factory = new Function(runnerCode);
+    const fn = factory() as (...args: any[]) => any;
+    return { fn, methodName };
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/**
+ * Transpiles common C++ / Java DSA solution code into an executable JS function
+ * for offline compilation & test execution when Judge0 is unavailable.
+ */
+export function transpileCLikeToExecutable(
+  source: string,
+  language: 'cpp' | 'java'
+): {
+  fn?: (...args: any[]) => any;
+  methodName?: string;
+  error?: string;
+} {
+  try {
+    let code = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '')
+      .replace(/^\s*#\s*(include|define|pragma).*$/gm, '')
+      .replace(/^\s*(import|package)\s+[^;]+;/gm, '')
+      .replace(/\busing\s+namespace\s+std\s*;/g, '');
+
+    // Unwrap `class Solution { public: ... };` if present
+    const classMatch = code.match(/\b(?:public\s+)?class\s+\w+\s*\{([\s\S]*)\}\s*;?\s*$/);
+    if (classMatch) {
+      code = classMatch[1];
+    }
+    code = code.replace(/\b(public|private|protected)\s*:/g, '');
+
+    // Extract method signature (disallow control-flow keywords and newlines in return type)
+    const sigRe =
+      /^[ \t]*(?:(?:public|private|protected|static|final|inline|virtual)\s+)*[a-zA-Z_][\w<>\[\] *&]*?[ \t]+(?!(?:if|for|while|switch|catch|else|return)\b)([a-zA-Z_]\w*)\s*\(([^)]*)\)\s*\{/m;
+    const sigMatch = code.match(sigRe);
+    if (!sigMatch) {
+      return {
+        error: `Could not find a callable ${language.toUpperCase()} method in Solution.`,
+      };
+    }
+    const methodName = sigMatch[1];
+
+    // Strip C++/Java parameter types
+    const stripParams = (rawParams: string) =>
+      rawParams
+        .split(',')
+        .map(p => p.trim())
+        .filter(Boolean)
+        .map(p => {
+          const tokens = p.replace(/[&*]/g, ' ').replace(/\[\s*\]/g, ' ').trim().split(/\s+/);
+          return tokens[tokens.length - 1];
+        })
+        .join(', ');
+
+    // Convert method declarations to JS functions
+    code = code.replace(
+      /^[ \t]*(?:(?:public|private|protected|static|final|inline|virtual)\s+)*[a-zA-Z_][\w<>\[\] *&]*?[ \t]+(?!(?:if|for|while|switch|catch|else|return)\b)([a-zA-Z_]\w*)\s*\(([^)]*)\)\s*\{/gm,
+      (_m, name, params) => `function ${name}(${stripParams(params)}) {`
+    );
+
+    // Replace range-based for loops: `for (int x : nums)` / `for (auto& x : nums)`
+    code = code.replace(
+      /for\s*\(\s*(?:const\s+)?(?:auto|int|long(?:\s+long)?|double|float|char|boolean|bool|String|string)\s*[&*]?\s+([a-zA-Z_]\w*)\s*:\s*([^)]+)\)/g,
+      'for (const $1 of $2)'
+    );
+
+    // Replace C-style for-loop type declarations: `for (int i = 0; ...)`
+    code = code.replace(
+      /for\s*\(\s*(?:int|long(?:\s+long)?|size_t|auto)\s+/g,
+      'for (let '
+    );
+
+    // Replace container declarations & initializers
+    code = code
+      .replace(/\b(?:unordered_map|map)<[^>]+>\s+([a-zA-Z_]\w*)\s*;/g, 'const $1 = new Map();')
+      .replace(/\b(?:unordered_set|set)<[^>]+>\s+([a-zA-Z_]\w*)\s*;/g, 'const $1 = new Set();')
+      .replace(/\bvector<[^>]+>\s+([a-zA-Z_]\w*)\s*\(([^,)]+),\s*([^)]+)\)\s*;/g, 'let $1 = Array($2).fill($3);')
+      .replace(/\bvector<[^>]+>\s+([a-zA-Z_]\w*)\s*\(([^)]+)\)\s*;/g, 'let $1 = Array($2).fill(0);')
+      .replace(/\bvector<[^>]+>\s+([a-zA-Z_]\w*)\s*;/g, 'let $1 = [];')
+      .replace(/\b(?:Map|HashMap)<[^>]*>\s+([a-zA-Z_]\w*)\s*=\s*new\s+HashMap<[^>]*>\(\s*\)\s*;/g, 'const $1 = new Map();')
+      .replace(/\b(?:Set|HashSet)<[^>]*>\s+([a-zA-Z_]\w*)\s*=\s*new\s+HashSet<[^>]*>\(\s*\)\s*;/g, 'const $1 = new Set();')
+      .replace(/\b(?:List|ArrayList)<[^>]*>\s+([a-zA-Z_]\w*)\s*=\s*new\s+ArrayList<[^>]*>\(\s*\)\s*;/g, 'let $1 = [];')
+      .replace(/\bnew\s+int\s*\[\s*\]\s*\{([^}]*)\}/g, '[$1]')
+      .replace(/\bnew\s+int\s*\[([^\]]+)\]/g, 'Array($1).fill(0)')
+      .replace(/\b(?:const\s+)?(?:unsigned\s+)?(?:long\s+long|int|long|double|float|char|boolean|bool|String|string|auto)\b(?:\s*\[\s*\])?\s+/g, 'let ');
+
+    // Common C++ / Java methods and constants
+    code = code
+      .replace(/\bINT_MAX\b|\bInteger\.MAX_VALUE\b/g, '2147483647')
+      .replace(/\bINT_MIN\b|\bInteger\.MIN_VALUE\b/g, '-2147483648')
+      .replace(/\bnullptr\b|\bNULL\b/g, 'null')
+      .replace(/\bMath\.min\b/g, 'min')
+      .replace(/\bMath\.max\b/g, 'max')
+      .replace(/\bMath\.abs\b/g, 'abs')
+      .replace(/\.size\(\)/g, '.length')
+      .replace(/\.length\(\)/g, '.length')
+      .replace(/\.push_back\(/g, '.push(')
+      .replace(/\.pop_back\(\)/g, '.pop()')
+      .replace(/\.emplace_back\(/g, '.push(')
+      .replace(/\.isEmpty\(\)|\.empty\(\)/g, '.length === 0')
+      .replace(/\.containsKey\(/g, '.has(')
+      .replace(/\.put\(/g, '.set(')
+      .replace(/\bsort\(\s*([a-zA-Z_]\w*)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)/g, '$1.sort((a,b)=>a-b)')
+      .replace(/\bArrays\.sort\(\s*([a-zA-Z_]\w*)\s*\)/g, '$1.sort((a,b)=>a-b)')
+      .replace(/\bCollections\.sort\(\s*([a-zA-Z_]\w*)\s*\)/g, '$1.sort((a,b)=>a-b)')
+      .replace(/\breverse\(\s*([a-zA-Z_]\w*)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)/g, '$1.reverse()')
+      .replace(/System\.out\.println\s*\(([^)]*)\)/g, '__print($1)')
+      .replace(/cout\s*<<\s*([^;]+);/g, '__print($1);')
+      .replace(/\bwhile\s*\(([^)]+)\)\s*\{/g, 'while ($1) { __step();')
+      .replace(/\bfor\s*\(([^)]+)\)\s*\{/g, 'for ($1) { __step();');
+
+    const runnerCode = `
+      "use strict";
+      let __stepCount = 0;
+      const __MAX_STEPS = 250000;
+      function __step() {
+        if (++__stepCount > __MAX_STEPS) throw new Error("TimeLimitExceeded: Infinite loop or excessive execution steps detected.");
       }
-      throw new Error("No callable solution function found. Expected '${methodName}' or 'solve'.");
+      const __logs = [];
+      const __print = (...args) => {
+        if (__logs.length < 50) {
+          __logs.push(args.map(v => (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v))).join(' '));
+        }
+      };
+      const min = Math.min;
+      const max = Math.max;
+      const abs = Math.abs;
+
+      ${code}
+
+      if (typeof ${methodName} !== 'function') {
+        throw new Error("No callable solution method '${methodName}' found.");
+      }
+      const __wrapped = (...args) => { __logs.length = 0; __stepCount = 0; return ${methodName}(...args); };
+      __wrapped.__consumeLogs = () => __logs.splice(0, __logs.length);
+      return __wrapped;
     `;
 
     const factory = new Function(runnerCode);
@@ -632,27 +804,25 @@ export function evaluateCodeSubmission(options: EvaluatorOptions): EvaluatorOutp
     } else {
       runner = transpiled.fn;
     }
+  } else if (language === 'cpp' || language === 'java') {
+    const transpiled = transpileCLikeToExecutable(sourceCode, language);
+    if (transpiled.error || !transpiled.fn) {
+      transpilationError =
+        transpiled.error || `Could not compile ${language.toUpperCase()} solution.`;
+    } else {
+      runner = transpiled.fn;
+    }
   } else {
-    // For C++ / Java / JS fallback when Judge0 cloud compiler is offline
     try {
-      const transpiled = transpilePythonToExecutable(sourceCode);
-      if (transpiled.fn) {
-        runner = transpiled.fn;
-      } else if (language === 'cpp' || language === 'java') {
-        transpilationError =
-          `Local offline evaluator executes Python directly. To run ${language.toUpperCase()} code, switch to Python or connect the cloud Judge0 compiler.`;
-      } else {
-        // Evaluate as JS function
-        const jsRunner = new Function(
-          '...args',
-          `
-          ${sourceCode}
-          if (typeof solve === 'function') return solve(...args);
-          return null;
+      const jsRunner = new Function(
+        '...args',
         `
-        ) as (...args: unknown[]) => unknown;
-        runner = jsRunner;
-      }
+        ${sourceCode}
+        if (typeof solve === 'function') return solve(...args);
+        return null;
+      `
+      ) as (...args: unknown[]) => unknown;
+      runner = jsRunner;
     } catch (e) {
       transpilationError = e instanceof Error ? e.message : String(e);
     }
@@ -693,6 +863,8 @@ export function evaluateCodeSubmission(options: EvaluatorOptions): EvaluatorOutp
     try {
       const args = parseTestInputs(test.input);
       const output = runner(...args);
+      const logFn = (runner as unknown as { __consumeLogs?: () => string[] }).__consumeLogs;
+      const stdoutLogs = typeof logFn === 'function' ? logFn() : [];
       actualFormatted = formatOutput(output);
 
       // Check output match
@@ -703,13 +875,14 @@ export function evaluateCodeSubmission(options: EvaluatorOptions): EvaluatorOutp
         floatTolerance
       );
 
+      const logSuffix = stdoutLogs.length ? `\n  stdout: ${stdoutLogs.join(' | ')}` : '';
       if (isPassed) {
         passedCount++;
-        compilerOutputLogs.push(`Test ${i + 1}: Passed (${Date.now() - testStart}ms)`);
+        compilerOutputLogs.push(`Test ${i + 1}: Passed (${Date.now() - testStart}ms)${logSuffix}`);
       } else {
         if (overallStatus === 'accepted') overallStatus = 'wrong_answer';
         compilerOutputLogs.push(
-          `Test ${i + 1}: Failed.\n  Expected: ${test.expectedOutput}\n  Received: ${actualFormatted}`
+          `Test ${i + 1}: Failed.\n  Expected: ${test.expectedOutput}\n  Received: ${actualFormatted}${logSuffix}`
         );
         failureSummary = failureSummary || `Test ${i + 1} failed: Expected "${test.expectedOutput}" but got "${actualFormatted}".`;
       }

@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Progress, ui } from '../../components/UI';
 import { REVISION_INTERVALS } from '../../constants/topics';
 import { useThemeColors } from '../../constants/theme';
+import { computeMemoryTrend } from '../../lib/memoryTrend';
 import { useStore } from '../../store/useStore';
 
 export default function Stats() {
@@ -14,8 +15,8 @@ export default function Stats() {
   const avg = complete.length
     ? Math.round(complete.reduce((a, x) => a + (x.score || 0), 0) / complete.length)
     : 0;
-  const streak = Math.min(7, Math.max(1, new Set(complete.map(x => x.completed_date)).size));
-  const bars = [35, 48, 42, 58, 66, 54, Math.max(20, avg)];
+  const streak = complete.length ? Math.min(7, new Set(complete.map(x => x.completed_date)).size) : 0;
+  const trend = computeMemoryTrend({ problems, revisions, strengths });
 
   return (
     <ScrollView style={[ui.screen, { backgroundColor: C.bg }]} contentContainerStyle={ui.content}>
@@ -31,12 +32,28 @@ export default function Stats() {
 
       <Text style={[s.section, { color: C.ink }]}>Memory trend</Text>
       <View style={[s.chart, { backgroundColor: C.card, borderColor: C.line }]}>
-        {bars.map((h, i) => (
-          <View key={i} style={s.barWrap}>
-            <View style={[s.bar, { height: h, backgroundColor: C.primary }]} />
-            <Text style={[s.day, { color: C.muted }]}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}</Text>
-          </View>
-        ))}
+        {trend.map(point => {
+          const barHeight = point.value === 0 ? 4 : Math.max(10, Math.round(point.value * 0.88));
+          return (
+            <View key={point.date} style={s.barWrap}>
+              {point.value > 0 && (
+                <Text style={[s.barVal, { color: point.hasActivity ? C.primary : C.muted }]}>
+                  {point.value}%
+                </Text>
+              )}
+              <View
+                style={[
+                  s.bar,
+                  {
+                    height: barHeight,
+                    backgroundColor: point.value === 0 ? C.track : point.hasActivity ? C.primary : `${C.primary}88`,
+                  },
+                ]}
+              />
+              <Text style={[s.day, { color: C.muted }]}>{point.label}</Text>
+            </View>
+          );
+        })}
       </View>
 
       <View style={s.metrics}>
@@ -101,7 +118,8 @@ const s = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'space-around',
   },
-  barWrap: { height: 110, justifyContent: 'flex-end', alignItems: 'center' },
+  barWrap: { height: 112, justifyContent: 'flex-end', alignItems: 'center' },
+  barVal: { fontSize: 9, fontWeight: '700', marginBottom: 4 },
   bar: { width: 20, borderRadius: 6 },
   day: { fontSize: 10, marginTop: 8 },
   metrics: { flexDirection: 'row', gap: 8, marginTop: 12 },

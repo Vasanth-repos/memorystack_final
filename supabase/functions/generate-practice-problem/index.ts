@@ -30,6 +30,9 @@ Deno.serve(async req => {
   try {
     const { userId, userClient, serviceClient } = await requireAuth(req);
     const { revisionId } = await req.json();
+    if (typeof revisionId !== 'string' || !revisionId.trim()) {
+      throw new HttpError(400, 'Invalid revision.');
+    }
     const r = await ownedRevision(userClient, userId, revisionId);
     if (!r.reviewed_at) {
       throw new HttpError(403, 'Review the previous solution before continuing.');
@@ -55,11 +58,12 @@ Deno.serve(async req => {
         .maybeSingle();
       catalogItem = data;
     } else if (problem.platform && problem.name) {
+      const safeTitle = String(problem.name).replace(/[%_\\]/g, '').trim();
       const { data } = await serviceClient
         .from('problem_catalog')
         .select('*')
         .eq('platform', problem.platform)
-        .ilike('title', problem.name)
+        .ilike('title', safeTitle)
         .limit(1)
         .maybeSingle();
       catalogItem = data;

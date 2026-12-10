@@ -31,6 +31,47 @@ export {
 
 const LEETCODE_GRAPHQL_URL = 'https://leetcode.com/graphql';
 const USERNAME_STORAGE_PREFIX = 'ms_leetcode_username_v1:';
+const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+
+let lastAutoSyncAt = 0;
+let lastAutoSyncUserId = '';
+let autoSyncInFlight: Promise<void> | null = null;
+
+/**
+ * Automatically syncs the user's saved LeetCode username in the background
+ * on app open / foreground resume, with in-flight deduplication and cooldown.
+ */
+export async function autoSyncSavedLeetCode(
+  userId: string,
+  options?: { force?: boolean }
+): Promise<void> {
+  if (!userId) return;
+  const now = Date.now();
+  if (
+    !options?.force &&
+    lastAutoSyncUserId === userId &&
+    now - lastAutoSyncAt < AUTO_SYNC_COOLDOWN_MS
+  ) {
+    return;
+  }
+  if (autoSyncInFlight) return autoSyncInFlight;
+
+  autoSyncInFlight = (async () => {
+    try {
+      const saved = await getSavedLeetCodeUsername(userId);
+      if (!saved) return;
+      lastAutoSyncUserId = userId;
+      lastAutoSyncAt = Date.now();
+      await syncToLeetCodeSolvedTab(saved);
+    } catch {
+      // Silent background sync; offline/rate-limit errors should not interrupt app launch
+    } finally {
+      autoSyncInFlight = null;
+    }
+  })();
+
+  return autoSyncInFlight;
+}
 
 export async function getSavedLeetCodeUsername(userId: string): Promise<string> {
   try {
@@ -100,21 +141,29 @@ export async function fetchRecentLeetCodeSubmissions(
     }
   `;
 
-  const response = await fetch(LEETCODE_GRAPHQL_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Origin: 'https://leetcode.com',
-      Referer: 'https://leetcode.com',
-      'User-Agent':
-        'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-    },
-    body: JSON.stringify({
-      query,
-      variables: { username: cleanUsername, limit },
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  let response: Response;
+  try {
+    response = await fetch(LEETCODE_GRAPHQL_URL, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Origin: 'https://leetcode.com',
+        Referer: 'https://leetcode.com',
+        'User-Agent':
+          'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+      },
+      body: JSON.stringify({
+        query,
+        variables: { username: cleanUsername, limit },
+      }),
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!response.ok) {
     throw new Error(`LeetCode returned HTTP ${response.status}. Please try again.`);
