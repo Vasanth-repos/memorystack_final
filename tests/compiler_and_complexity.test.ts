@@ -314,3 +314,52 @@ public:
   assert.equal(javaRes.status, 'accepted');
   void cppCode;
 });
+
+test('Python if/else scoping, set(), in operator, dict.get(), and imports run without runtime errors', () => {
+  const pyCode = `from collections import Counter
+class Solution:
+    def containsDuplicateOrSum(self, nums):
+        seen = set()
+        freq = {}
+        for x in nums:
+            if x in seen:
+                ans = True
+            else:
+                ans = False
+            seen.add(x)
+            freq[x] = freq.get(x, 0) + 1
+        return ans`;
+
+  const res = evaluateCodeSubmission({
+    language: 'python',
+    sourceCode: pyCode,
+    tests: [
+      { input: 'nums = [1, 2, 3, 1]', expectedOutput: 'True' },
+      { input: 'nums = [1, 2, 3, 4]', expectedOutput: 'False' },
+    ],
+  });
+  assert.equal(res.status, 'accepted', res.compilerOutput);
+
+  // C++ unordered_map bracket indexing + count() + brace return
+  const cppTwoSum = `class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        unordered_map<int, int> seen;
+        for (int i = 0; i < nums.size(); i++) {
+            int diff = target - nums[i];
+            if (seen.count(diff)) {
+                return {seen[diff], i};
+            }
+            seen[nums[i]] = i;
+        }
+        return {};
+    }
+};`;
+
+  const cppRes = evaluateCodeSubmission({
+    language: 'cpp',
+    sourceCode: cppTwoSum,
+    tests: [{ input: 'nums = [2, 7, 11, 15], target = 9', expectedOutput: '[0, 1]' }],
+  });
+  assert.equal(cppRes.status, 'accepted', cppRes.compilerOutput);
+});

@@ -347,6 +347,10 @@ export function transpilePythonToExecutable(source: string): {
         continue;
       }
 
+      if (/^(?:import\s+|from\s+\S+\s+import\s+)/.test(clean)) {
+        continue;
+      }
+
       const indent =
         classBaseIndent !== null && rawIndent > classBaseIndent
           ? Math.max(0, rawIndent - (classBaseIndent + 4))
@@ -415,13 +419,24 @@ export function transpilePythonToExecutable(source: string): {
         .replace(/\bNone\b/g, 'null')
         .replace(/\bself\./g, '')
         .replace(/\bmath\.inf\b/g, 'Infinity')
-        .replace(/float\(\s*['"]inf['"]\s*\)/g, 'Infinity')
-        .replace(/float\(\s*['"]-inf['"]\s*\)/g, '-Infinity')
+        .replace(/\bfloat\(\s*['"]inf['"]\s*\)/g, 'Infinity')
+        .replace(/\bfloat\(\s*['"]-inf['"]\s*\)/g, '-Infinity')
         .replace(/\.append\(/g, '.push(')
+        .replace(/\.items\(\s*\)/g, '.__items()')
+        .replace(/\.keys\(\s*\)/g, '.__keys()')
+        .replace(/\.values\(\s*\)/g, '.__values()')
         .replace(/\benumerate\(([^()]+)\)/g, '__enum($1)')
-        .replace(/\blen\(([^()]+)\)/g, '($1.length !== undefined ? $1.length : Object.keys($1).length)')
-        .replace(/([a-zA-Z0-9_\[\]\.]+)\s*__NOT_IN__\s*([a-zA-Z0-9_\[\]\.]+)/g, '!($1 in $2)')
+        .replace(/\blen\(([^()]+)\)/g, '($1.length !== undefined ? $1.length : ($1.size !== undefined ? $1.size : Object.keys($1).length))')
+        .replace(/([a-zA-Z0-9_\[\]\."']+)\s*__NOT_IN__\s*([a-zA-Z0-9_\[\]\.]+)/g, '!__in($1, $2)')
         .replace(/\/\//g, '__FLOORDIV__');
+
+      // Convert `x in y` outside `for ... in ...` headers into `__in(x, y)`
+      if (!/^for\s+/.test(clean)) {
+        clean = clean.replace(
+          /([a-zA-Z0-9_\[\]\."']+)\s+in\s+([a-zA-Z0-9_\[\]\.]+)/g,
+          '__in($1, $2)'
+        );
+      }
 
       // Handle `a // b` -> `Math.trunc((a) / (b))`
       if (clean.includes('__FLOORDIV__')) {
@@ -490,13 +505,15 @@ export function transpilePythonToExecutable(source: string): {
           const lhsVars = tupleMatch[1].split(',').map(v => v.trim());
           const rhs = tupleMatch[2].trim();
           const currentScope = declaredVarsStack[declaredVarsStack.length - 1];
-          const allUndeclared = lhsVars.every(v => !declaredVarsStack.some(s => s.has(v)));
+          const undeclared = lhsVars.filter(v => !declaredVarsStack.some(s => s.has(v)));
           const rhsWrapped = rhs.startsWith('[') && rhs.endsWith(']') ? rhs : `[${rhs}]`;
-          if (allUndeclared) {
+          if (undeclared.length === lhsVars.length) {
             lhsVars.forEach(v => currentScope.add(v));
-            clean = `let [${lhsVars.join(', ')}] = ${rhsWrapped};`;
+            clean = `var [${lhsVars.join(', ')}] = ${rhsWrapped};`;
+          } else if (undeclared.length > 0) {
+            undeclared.forEach(v => currentScope.add(v));
+            clean = `var ${undeclared.join(', ')}; [${lhsVars.join(', ')}] = ${rhsWrapped};`;
           } else {
-            lhsVars.forEach(v => currentScope.add(v));
             clean = `[${lhsVars.join(', ')}] = ${rhsWrapped};`;
           }
         } else {
@@ -510,7 +527,7 @@ export function transpilePythonToExecutable(source: string): {
             const alreadyDeclared = declaredVarsStack.some(s => s.has(varName));
             if (!alreadyDeclared) {
               declaredVarsStack[declaredVarsStack.length - 1].add(varName);
-              clean = `let ${clean};`;
+              clean = `var ${clean};`;
             } else {
               clean = `${clean};`;
             }
@@ -550,12 +567,72 @@ export function transpilePythonToExecutable(source: string): {
 
       const min = (...args) => args.length === 1 && Array.isArray(args[0]) ? Math.min(...args[0]) : Math.min(...args);
       const max = (...args) => args.length === 1 && Array.isArray(args[0]) ? Math.max(...args[0]) : Math.max(...args);
-      const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+      const sum = (arr) => Array.from(arr).reduce((a, b) => a + b, 0);
       const abs = Math.abs;
+      const round = Math.round;
+      const pow = (a, b, mod) => mod !== undefined ? Number((BigInt(a) ** BigInt(b)) % BigInt(mod)) : Math.pow(a, b);
+      const int = (v) => Math.trunc(Number(v));
+      const float = (v) => Number(v);
+      const str = (v) => String(v);
+      const bool = (v) => __bool(v);
+      const ord = (c) => String(c).charCodeAt(0);
+      const chr = (n) => String.fromCharCode(n);
+      const set = (v) => new Set(v ?? []);
+      const dict = () => ({});
+      const sorted = (arr) => [...arr].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
+      const reversed = (arr) => [...arr].reverse();
+      const zip = (a, b) => Array.from(a).map((v, i) => [v, b[i]]);
+      const range = (a, b, step = 1) => {
+        const start = b === undefined ? 0 : a;
+        const end = b === undefined ? a : b;
+        const out = [];
+        for (let i = start; step > 0 ? i < end : i > end; i += step) out.push(i);
+        return out;
+      };
+      const Counter = (arr = []) => {
+        const obj = {};
+        for (const x of arr) obj[x] = (obj[x] || 0) + 1;
+        return new Proxy(obj, { get: (t, p) => (p in t ? t[p] : (typeof p === 'string' && !p.startsWith('__') ? 0 : t[p])) });
+      };
+      const defaultdict = (factory) => new Proxy({}, {
+        get: (t, p) => {
+          if (p in t) return t[p];
+          if (typeof p === 'string' && !p.startsWith('__')) {
+            t[p] = factory === int ? 0 : (factory === Array || String(factory).includes('list') ? [] : (typeof factory === 'function' ? factory() : 0));
+            return t[p];
+          }
+          return t[p];
+        }
+      });
+      const deque = (arr = []) => {
+        const q = Array.from(arr);
+        q.append = q.push.bind(q);
+        q.appendleft = q.unshift.bind(q);
+        q.popleft = q.shift.bind(q);
+        return q;
+      };
+      const heapq = {
+        heappush: (h, x) => { h.push(x); h.sort((a, b) => a - b); },
+        heappop: (h) => h.shift(),
+        heapify: (h) => h.sort((a, b) => a - b),
+      };
       const xor = (a, b) => a ^ b;
       const reduce = (fn, arr, init) => init !== undefined ? arr.reduce(fn, init) : arr.reduce(fn);
       const __enum = (seq) => Array.from(seq).entries();
-      const __bool = (v) => Array.isArray(v) ? v.length > 0 : (v !== null && v !== undefined && typeof v === 'object' ? Object.keys(v).length > 0 : Boolean(v));
+      const __in = (item, c) => {
+        if (c === null || c === undefined) return false;
+        if (c instanceof Set || c instanceof Map) return c.has(item);
+        if (Array.isArray(c)) return c.includes(item);
+        if (typeof c === 'string') return c.includes(String(item));
+        return Object.prototype.hasOwnProperty.call(c, item);
+      };
+      const __bool = (v) => v instanceof Set || v instanceof Map ? v.size > 0 : (Array.isArray(v) ? v.length > 0 : (v !== null && v !== undefined && typeof v === 'object' ? Object.keys(v).length > 0 : Boolean(v)));
+      if (!Object.prototype.hasOwnProperty.call(Object.prototype, '__items')) {
+        Object.defineProperty(Object.prototype, '__items', { value() { return Object.entries(this); }, enumerable: false });
+        Object.defineProperty(Object.prototype, '__keys', { value() { return Object.keys(this); }, enumerable: false });
+        Object.defineProperty(Object.prototype, '__values', { value() { return Object.values(this); }, enumerable: false });
+        Object.defineProperty(Object.prototype, 'get', { value(k, d = null) { return this instanceof Map ? Map.prototype.get.call(this, k) : (this[k] !== undefined ? this[k] : d); }, enumerable: false });
+      }
 
       ${codeBody}
 
@@ -648,7 +725,7 @@ export function transpileCLikeToExecutable(
 
     // Replace container declarations & initializers
     code = code
-      .replace(/\b(?:unordered_map|map)<[^>]+>\s+([a-zA-Z_]\w*)\s*;/g, 'const $1 = new Map();')
+      .replace(/\b(?:unordered_map|map)<[^>]+>\s+([a-zA-Z_]\w*)\s*;/g, 'const $1 = __cppMap();')
       .replace(/\b(?:unordered_set|set)<[^>]+>\s+([a-zA-Z_]\w*)\s*;/g, 'const $1 = new Set();')
       .replace(/\bvector<[^>]+>\s+([a-zA-Z_]\w*)\s*\(([^,)]+),\s*([^)]+)\)\s*;/g, 'let $1 = Array($2).fill($3);')
       .replace(/\bvector<[^>]+>\s+([a-zA-Z_]\w*)\s*\(([^)]+)\)\s*;/g, 'let $1 = Array($2).fill(0);')
@@ -675,7 +752,13 @@ export function transpileCLikeToExecutable(
       .replace(/\.emplace_back\(/g, '.push(')
       .replace(/\.isEmpty\(\)|\.empty\(\)/g, '.length === 0')
       .replace(/\.containsKey\(/g, '.has(')
+      .replace(/\.contains\(/g, '.has(')
+      .replace(/\.count\(/g, '.has(')
       .replace(/\.put\(/g, '.set(')
+      .replace(/\.back\(\)/g, '.at(-1)')
+      .replace(/\.front\(\)/g, '[0]')
+      .replace(/\breturn\s+\{\s*\}\s*;/g, 'return [];')
+      .replace(/\breturn\s+\{([^;{}]+)\}\s*;/g, 'return [$1];')
       .replace(/\bsort\(\s*([a-zA-Z_]\w*)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)/g, '$1.sort((a,b)=>a-b)')
       .replace(/\bArrays\.sort\(\s*([a-zA-Z_]\w*)\s*\)/g, '$1.sort((a,b)=>a-b)')
       .replace(/\bCollections\.sort\(\s*([a-zA-Z_]\w*)\s*\)/g, '$1.sort((a,b)=>a-b)')
@@ -701,6 +784,25 @@ export function transpileCLikeToExecutable(
       const min = Math.min;
       const max = Math.max;
       const abs = Math.abs;
+      const __cppMap = () => {
+        const m = new Map();
+        const nk = (k) => (typeof k === 'symbol' ? k : String(k));
+        return new Proxy(m, {
+          get(target, prop) {
+            if (prop === 'has') return (k) => target.has(nk(k));
+            if (prop === 'get') return (k) => target.get(nk(k));
+            if (prop === 'set') return (k, v) => { target.set(nk(k), v); return target; };
+            if (prop === 'delete') return (k) => target.delete(nk(k));
+            if (prop === 'clear') return () => target.clear();
+            if (prop === 'size') return target.size;
+            return target.has(nk(prop)) ? target.get(nk(prop)) : 0;
+          },
+          set(target, prop, val) {
+            target.set(nk(prop), val);
+            return true;
+          }
+        });
+      };
 
       ${code}
 
@@ -747,6 +849,11 @@ function compareOutputs(
   }
   if (checkerType === 'exact') {
     return false;
+  }
+  const aLow = actual.trim().toLowerCase();
+  const eLow = expected.trim().toLowerCase();
+  if ((aLow === 'true' || aLow === 'false') && aLow === eLow) {
+    return true;
   }
   try {
     const aJson = JSON.parse(actual.trim());
