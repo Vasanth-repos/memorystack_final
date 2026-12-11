@@ -15,6 +15,12 @@ test('output checkers are deterministic', () => {
   assert.equal(checkOutput('1\n', '1', 'trimmed'), true);
   assert.equal(checkOutput('1  2', '1\n2', 'token'), true);
   assert.equal(checkOutput('1.001', '1', 'float_tolerance', 0.01), true);
+  assert.equal(checkOutput('[1, 0]', '[0, 1]', 'unordered'), true);
+  assert.equal(
+    checkOutput('[["tea","eat","ate"],["bat"]]', '[["bat"],["ate","eat","tea"]]', 'unordered'),
+    true
+  );
+  assert.equal(checkOutput('[1, 2]', '[0, 1]', 'unordered'), false);
 });
 
 test('language and judge status mapping', () => {

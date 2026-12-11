@@ -1,6 +1,7 @@
 import type { PracticeProblem } from '../types/revision';
 import type { SupportedLanguage } from '../types/problem';
-import { findLeetCodeDetail } from '../lib/leetcodeDetailsLookup.ts';
+import { findLeetCodeDetail, findSimilarUnsolvedLeetCodeDetail } from '../lib/leetcodeDetailsLookup.ts';
+import { isOrderInsensitiveProblem } from '../lib/codeEvaluator.ts';
 
 export interface GeneratedJudgeData {
   practiceProblemId: string;
@@ -8,8 +9,8 @@ export interface GeneratedJudgeData {
   expectedSpaceComplexity: string;
   visibleTests: Array<{ input: string; expectedOutput: string }>;
   hiddenTests: Array<{ input: string; expectedOutput: string }>;
+  checkerType: 'exact' | 'trimmed' | 'token' | 'float_tolerance' | 'unordered';
   referenceSolutions: Record<SupportedLanguage, string>;
-  checkerType: 'exact' | 'trimmed' | 'token' | 'float_tolerance';
 }
 
 export interface PracticeProblemWithJudge extends PracticeProblem {
@@ -17,7 +18,7 @@ export interface PracticeProblemWithJudge extends PracticeProblem {
   expectedSpaceComplexity: string;
   visibleTests: Array<{ input: string; expectedOutput: string }>;
   hiddenTests: Array<{ input: string; expectedOutput: string }>;
-  checkerType?: 'exact' | 'trimmed' | 'token' | 'float_tolerance';
+  checkerType?: 'exact' | 'trimmed' | 'token' | 'float_tolerance' | 'unordered';
   referenceSolutions?: Record<SupportedLanguage, string>;
 }
 
@@ -666,23 +667,12 @@ function inferComplexity(key: string): { time: string; space: string } {
   }
 }
 
-/**
- * Generate an exact problem (from preprocessed HF LeetCode dataset) or rich fallback template
- */
-export function generateDynamicPracticeProblem(
+export function detailToPracticeProblem(
   revisionId: string,
+  detail: NonNullable<ReturnType<typeof findLeetCodeDetail>>,
   problemMeta?: ProblemGeneratorMeta
 ): PracticeProblemWithJudge {
   const fallback = generateTemplatePracticeProblem(revisionId, problemMeta);
-  const detail = findLeetCodeDetail({
-    url: problemMeta?.url,
-    name: problemMeta?.name,
-  });
-
-  if (!detail || !detail.st) {
-    return fallback;
-  }
-
   const key = matchTemplateKey(
     detail.t,
     detail.tp[0] || problemMeta?.topic || '',
@@ -731,11 +721,66 @@ export function generateDynamicPracticeProblem(
     allowedLanguages: ['python', 'cpp', 'java'],
     visibleTests,
     hiddenTests,
-    checkerType: 'trimmed',
+    checkerType: isOrderInsensitiveProblem(`${detail.t} ${detail.st}`) ? 'unordered' : 'trimmed',
     referenceSolutions: {
       python: detail.sol,
       cpp: '',
       java: '',
     },
   };
+}
+
+/**
+ * Picks a similar, unsolved problem from the database in the same topic for revision practice;
+ * falls back to the exact problem or a DSA pattern template if no similar problem is available.
+ */
+export function generateSimilarTopicPracticeProblem(
+  revisionId: string,
+  problemMeta?: ProblemGeneratorMeta,
+  options?: {
+    excludeNames?: string[];
+    excludeUrls?: string[];
+    revisionNumber?: number;
+  }
+): PracticeProblemWithJudge {
+  const similar = findSimilarUnsolvedLeetCodeDetail({
+    topic: problemMeta?.topic,
+    subtopic: problemMeta?.subtopic,
+    difficulty: problemMeta?.difficulty,
+    excludeNames: [
+      ...(options?.excludeNames ?? []),
+      ...(problemMeta?.name ? [problemMeta.name] : []),
+    ],
+    excludeUrls: [
+      ...(options?.excludeUrls ?? []),
+      ...(problemMeta?.url ? [problemMeta.url] : []),
+    ],
+    seed: Math.max(0, (options?.revisionNumber ?? 1) - 1),
+  });
+
+  if (similar && similar.st) {
+    return detailToPracticeProblem(revisionId, similar, problemMeta);
+  }
+
+  return generateDynamicPracticeProblem(revisionId, problemMeta);
+}
+
+/**
+ * Generate an exact problem (from preprocessed HF LeetCode dataset) or rich fallback template
+ */
+export function generateDynamicPracticeProblem(
+  revisionId: string,
+  problemMeta?: ProblemGeneratorMeta
+): PracticeProblemWithJudge {
+  const fallback = generateTemplatePracticeProblem(revisionId, problemMeta);
+  const detail = findLeetCodeDetail({
+    url: problemMeta?.url,
+    name: problemMeta?.name,
+  });
+
+  if (!detail || !detail.st) {
+    return fallback;
+  }
+
+  return detailToPracticeProblem(revisionId, detail, problemMeta);
 }

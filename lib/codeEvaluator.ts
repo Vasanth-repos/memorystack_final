@@ -1,6 +1,10 @@
 import type { SupportedLanguage } from '../types/problem';
 import type { SubmissionStatus, TestResult } from '../types/compiler';
-import { checkOutput, type CheckerType } from './outputChecker.ts';
+import {
+  canonicalizeJsonUnordered,
+  checkOutput,
+  type CheckerType,
+} from './outputChecker.ts';
 
 export interface EvaluatorTestCase {
   input: string;
@@ -14,6 +18,8 @@ export interface EvaluatorOptions {
   checkerType?: CheckerType;
   floatTolerance?: number;
   timeLimitMs?: number;
+  allowUnordered?: boolean;
+  problemContext?: string;
 }
 
 export interface EvaluatorOutput {
@@ -427,15 +433,33 @@ export function transpilePythonToExecutable(source: string): {
         .replace(/\.values\(\s*\)/g, '.__values()')
         .replace(/\benumerate\(([^()]+)\)/g, '__enum($1)')
         .replace(/\blen\(([^()]+)\)/g, '($1.length !== undefined ? $1.length : ($1.size !== undefined ? $1.size : Object.keys($1).length))')
-        .replace(/([a-zA-Z0-9_\[\]\."']+)\s*__NOT_IN__\s*([a-zA-Z0-9_\[\]\.]+)/g, '!__in($1, $2)')
         .replace(/\/\//g, '__FLOORDIV__');
 
-      // Convert `x in y` outside `for ... in ...` headers into `__in(x, y)`
+      // Convert `expr not in container` and `expr in container` (outside `for ... in ...` headers)
+      clean = clean.replace(
+        /\b(if|elif|while|return|&&|\|\||!|\()\s*([^:=<>!&|]+?)\s+__NOT_IN__\s+([a-zA-Z0-9_\[\]\.()]+)/g,
+        '$1 !__in($2, $3)'
+      );
+      clean = clean.replace(
+        /([a-zA-Z0-9_\[\]\."']+)\s+__NOT_IN__\s+([a-zA-Z0-9_\[\]\.()]+)/g,
+        '!__in($1, $2)'
+      );
       if (!/^for\s+/.test(clean)) {
         clean = clean.replace(
-          /([a-zA-Z0-9_\[\]\."']+)\s+in\s+([a-zA-Z0-9_\[\]\.]+)/g,
+          /\b(if|elif|while|return|&&|\|\||!|\()\s*([^:=<>!&|]+?)\s+in\s+([a-zA-Z0-9_\[\]\.()]+)/g,
+          '$1 __in($2, $3)'
+        );
+        clean = clean.replace(
+          /([a-zA-Z0-9_\[\]\."']+)\s+in\s+([a-zA-Z0-9_\[\]\.()]+)/g,
           '__in($1, $2)'
         );
+      }
+
+      // Convert Python value equality `a == b` and `a != b` (when not `===`/`!==`) to `__eq(a, b)`
+      if (/(?<![=!<>])==(?!=)/.test(clean) && /^(?:if|elif|while|return)\b/.test(clean)) {
+        clean = clean
+          .replace(/^(if|elif|while|return)\s+(.+?)\s*(?<![=!<>])==(?!=)\s*([^:]+?)(:?)$/, '$1 __eq($2, $3)$4')
+          .replace(/^(if|elif|while|return)\s+(.+?)\s*!=(?!=)\s*([^:]+?)(:?)$/, '$1 !__eq($2, $3)$4');
       }
 
       // Handle `a // b` -> `Math.trunc((a) / (b))`
@@ -626,6 +650,19 @@ export function transpilePythonToExecutable(source: string): {
         if (typeof c === 'string') return c.includes(String(item));
         return Object.prototype.hasOwnProperty.call(c, item);
       };
+      const __eq = (a, b) => {
+        if (a === b) return true;
+        if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+        if (Array.isArray(a) !== Array.isArray(b)) return false;
+        if (Array.isArray(a)) {
+          if (a.length !== b.length) return false;
+          for (let i = 0; i < a.length; i++) if (!__eq(a[i], b[i])) return false;
+          return true;
+        }
+        const ka = Object.keys(a), kb = Object.keys(b);
+        if (ka.length !== kb.length) return false;
+        return ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && __eq(a[k], b[k]));
+      };
       const __bool = (v) => v instanceof Set || v instanceof Map ? v.size > 0 : (Array.isArray(v) ? v.length > 0 : (v !== null && v !== undefined && typeof v === 'object' ? Object.keys(v).length > 0 : Boolean(v)));
       if (!Object.prototype.hasOwnProperty.call(Object.prototype, '__items')) {
         Object.defineProperty(Object.prototype, '__items', { value() { return Object.entries(this); }, enumerable: false });
@@ -768,6 +805,14 @@ export function transpileCLikeToExecutable(
       .replace(/\bwhile\s*\(([^)]+)\)\s*\{/g, 'while ($1) { __step();')
       .replace(/\bfor\s*\(([^)]+)\)\s*\{/g, 'for ($1) { __step();');
 
+    // In C++/Java, integer division truncates toward zero (when not using float/double)
+    if (!/\b(?:double|float)\b/.test(source)) {
+      code = code.replace(
+        /(\([^()]+\)|[a-zA-Z_]\w*(?:\[[^\]]+\])?|\d+)\s*\/\s*(\([^()]+\)|[a-zA-Z_]\w*(?:\[[^\]]+\])?|\d+)/g,
+        'Math.trunc(($1) / ($2))'
+      );
+    }
+
     const runnerCode = `
       "use strict";
       let __stepCount = 0;
@@ -838,11 +883,24 @@ export function formatOutput(val: any): string {
   return JSON.stringify(val);
 }
 
+export function isOrderInsensitiveProblem(context?: string): boolean {
+  if (!context) return false;
+  const lower = context.toLowerCase();
+  return (
+    /\bany order\b/.test(lower) ||
+    /\border does not matter\b/.test(lower) ||
+    /\bsubsets\b|\bpermutations\b|\bcombinations\b|\bgroup anagrams\b|\b3sum\b|\b4sum\b|\btwo sum\b|\btop k\b/.test(
+      lower
+    )
+  );
+}
+
 function compareOutputs(
   actual: string,
   expected: string,
   checkerType: CheckerType,
-  floatTolerance: number
+  floatTolerance: number,
+  allowUnordered = false
 ): boolean {
   if (checkOutput(actual, expected, checkerType, floatTolerance)) {
     return true;
@@ -858,7 +916,16 @@ function compareOutputs(
   try {
     const aJson = JSON.parse(actual.trim());
     const eJson = JSON.parse(expected.trim());
-    return JSON.stringify(aJson) === JSON.stringify(eJson);
+    if (JSON.stringify(aJson) === JSON.stringify(eJson)) {
+      return true;
+    }
+    if (allowUnordered && (Array.isArray(aJson) && Array.isArray(eJson))) {
+      return (
+        JSON.stringify(canonicalizeJsonUnordered(aJson)) ===
+        JSON.stringify(canonicalizeJsonUnordered(eJson))
+      );
+    }
+    return false;
   } catch {
     return false;
   }
@@ -875,7 +942,11 @@ export function evaluateCodeSubmission(options: EvaluatorOptions): EvaluatorOutp
     checkerType = 'trimmed',
     floatTolerance = 1e-6,
     timeLimitMs = 2500,
+    allowUnordered = false,
+    problemContext,
   } = options;
+  const effectiveUnordered =
+    allowUnordered || checkerType === 'unordered' || isOrderInsensitiveProblem(problemContext);
 
   const startTime = Date.now();
 
@@ -979,7 +1050,8 @@ export function evaluateCodeSubmission(options: EvaluatorOptions): EvaluatorOutp
         actualFormatted,
         test.expectedOutput,
         checkerType,
-        floatTolerance
+        floatTolerance,
+        effectiveUnordered
       );
 
       const logSuffix = stdoutLogs.length ? `\n  stdout: ${stdoutLogs.join(' | ')}` : '';

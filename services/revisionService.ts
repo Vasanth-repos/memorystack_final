@@ -7,7 +7,7 @@ import type { SupportedLanguage } from '../types/problem';
 import { getCachedRevisionContext } from './revisionCache';
 import { findLeetCodeDetail } from '../lib/leetcodeDetailsLookup';
 import {
-  generateDynamicPracticeProblem,
+  generateSimilarTopicPracticeProblem,
   type PracticeProblemWithJudge,
 } from './practiceProblemGenerator';
 
@@ -208,7 +208,13 @@ export function buildLocalPracticeProblem(
     throw new Error('Could not find the problem for this revision. Please return to the queue and try again.');
   }
 
-  const generated = generateDynamicPracticeProblem(revisionId, problemMeta);
+  const state = useStore.getState();
+  const rev = state.revisions.find(r => r.id === revisionId);
+  const generated = generateSimilarTopicPracticeProblem(revisionId, problemMeta, {
+    excludeNames: state.problems.map(p => p.name),
+    excludeUrls: state.problems.map(p => p.url || '').filter(Boolean),
+    revisionNumber: rev?.revision_number ?? fallbackContext?.revision.revisionNumber ?? 1,
+  });
   cachePracticeProblem(uid, revisionId, generated);
   return generated;
 }

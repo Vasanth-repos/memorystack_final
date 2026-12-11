@@ -48,25 +48,74 @@ Deno.serve(async req => {
 
     const problem = r.problems;
 
-    // 1. Prefer deterministic preprocessed catalog content from DB to prevent mismatch
+    // 1. Pick a similar, unsolved problem from problem_catalog in the same topic
     let catalogItem: any = null;
-    if (problem.catalog_problem_id) {
-      const { data } = await serviceClient
+    const { data: userSolvedRows } = await userClient
+      .from('problems')
+      .select('name, catalog_problem_id')
+      .eq('user_id', userId)
+      .limit(500);
+    const solvedTitles = new Set(
+      (userSolvedRows ?? []).map((x: any) => String(x.name ?? '').trim().toLowerCase()).filter(Boolean)
+    );
+    if (problem.name) solvedTitles.add(String(problem.name).trim().toLowerCase());
+    const solvedCatalogIds = new Set(
+      (userSolvedRows ?? []).map((x: any) => x.catalog_problem_id).filter(Boolean)
+    );
+    if (problem.catalog_problem_id) solvedCatalogIds.add(problem.catalog_problem_id);
+
+    const searchTopics = [problem.topic, problem.subtopic]
+      .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+      .map(t => t.trim());
+
+    if (searchTopics.length > 0) {
+      const { data: topicCandidates } = await serviceClient
         .from('problem_catalog')
         .select('*')
-        .eq('id', problem.catalog_problem_id)
-        .maybeSingle();
-      catalogItem = data;
-    } else if (problem.platform && problem.name) {
-      const safeTitle = String(problem.name).replace(/[%_\\]/g, '').trim();
-      const { data } = await serviceClient
-        .from('problem_catalog')
-        .select('*')
-        .eq('platform', problem.platform)
-        .ilike('title', safeTitle)
-        .limit(1)
-        .maybeSingle();
-      catalogItem = data;
+        .eq('is_active', true)
+        .not('statement', 'is', null)
+        .overlaps('topics', searchTopics)
+        .limit(50);
+
+      const unsolved = (topicCandidates ?? []).filter(
+        (c: any) =>
+          c.statement &&
+          Array.isArray(c.visible_tests) &&
+          c.visible_tests.length > 0 &&
+          !solvedCatalogIds.has(c.id) &&
+          !solvedTitles.has(String(c.title ?? '').trim().toLowerCase())
+      );
+
+      if (unsolved.length > 0) {
+        const diffMatches = unsolved.filter(
+          (c: any) => String(c.difficulty ?? '').toLowerCase() === String(problem.difficulty ?? '').toLowerCase()
+        );
+        const pool = diffMatches.length > 0 ? diffMatches : unsolved;
+        const pickIdx = Math.max(0, (Number(r.revision_number ?? 1) - 1)) % pool.length;
+        catalogItem = pool[pickIdx];
+      }
+    }
+
+    // 2. Fallback to exact catalog entry if no other similar problem exists
+    if (!catalogItem) {
+      if (problem.catalog_problem_id) {
+        const { data } = await serviceClient
+          .from('problem_catalog')
+          .select('*')
+          .eq('id', problem.catalog_problem_id)
+          .maybeSingle();
+        catalogItem = data;
+      } else if (problem.platform && problem.name) {
+        const safeTitle = String(problem.name).replace(/[%_\\]/g, '').trim();
+        const { data } = await serviceClient
+          .from('problem_catalog')
+          .select('*')
+          .eq('platform', problem.platform)
+          .ilike('title', safeTitle)
+          .limit(1)
+          .maybeSingle();
+        catalogItem = data;
+      }
     }
 
     if (catalogItem?.statement && Array.isArray(catalogItem.visible_tests) && catalogItem.visible_tests.length > 0) {

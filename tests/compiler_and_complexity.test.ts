@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkSyntax, transpilePythonToExecutable, evaluateCodeSubmission, parseTestInputs } from '../lib/codeEvaluator.ts';
 import { analyzeComplexity, normalizeComplexity } from '../lib/complexityAnalyzer.ts';
-import { generateDynamicPracticeProblem, matchTemplateKey } from '../services/practiceProblemGenerator.ts';
+import {
+  generateDynamicPracticeProblem,
+  generateSimilarTopicPracticeProblem,
+  matchTemplateKey,
+} from '../services/practiceProblemGenerator.ts';
 
 test('syntax validator detects valid and broken code', () => {
   // Valid Python
@@ -362,4 +366,102 @@ public:
     tests: [{ input: 'nums = [2, 7, 11, 15], target = 9', expectedOutput: '[0, 1]' }],
   });
   assert.equal(cppRes.status, 'accepted', cppRes.compilerOutput);
+});
+
+test('generateSimilarTopicPracticeProblem selects an unsolved similar problem in the same topic', () => {
+  const practice = generateSimilarTopicPracticeProblem(
+    'rev-sim-1',
+    {
+      name: 'Two Sum',
+      topic: 'Array',
+      subtopic: 'Hash Table',
+      difficulty: 'Easy',
+      url: 'https://leetcode.com/problems/two-sum',
+    },
+    {
+      excludeNames: ['Two Sum'],
+      excludeUrls: ['https://leetcode.com/problems/two-sum'],
+      revisionNumber: 1,
+    }
+  );
+
+  assert.notEqual(practice.title, 'Two Sum');
+  assert.ok(practice.statement.length > 20);
+  assert.ok(practice.visibleTests.length >= 1);
+  assert.equal(practice.basedOnProblem, 'Two Sum');
+});
+
+test('Python expression-before-in, deep array == equality, and C++ integer division pass', () => {
+  const twoSumExprIn = `class Solution:
+    def twoSum(self, nums, target):
+        seen = {}
+        for i, n in enumerate(nums):
+            if target - n in seen:
+                return [seen[target - n], i]
+            seen[n] = i
+        return []`;
+  assert.equal(
+    evaluateCodeSubmission({
+      language: 'python',
+      sourceCode: twoSumExprIn,
+      tests: [{ input: 'nums = [2, 7, 11, 15], target = 9', expectedOutput: '[0, 1]' }],
+    }).status,
+    'accepted'
+  );
+
+  const anagram = `class Solution:
+    def isAnagram(self, s: str, t: str) -> bool:
+        return sorted(s) == sorted(t)`;
+  assert.equal(
+    evaluateCodeSubmission({
+      language: 'python',
+      sourceCode: anagram,
+      tests: [{ input: 's = "anagram", t = "nagaram"', expectedOutput: 'true' }],
+    }).status,
+    'accepted'
+  );
+
+  const cppBSearch = `class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int l = 0, r = nums.size() - 1;
+        while (l <= r) {
+            int mid = l + (r - l) / 2;
+            if (nums[mid] == target) return mid;
+            if (nums[mid] < target) l = mid + 1;
+            else r = mid - 1;
+        }
+        return -1;
+    }
+};`;
+  assert.equal(
+    evaluateCodeSubmission({
+      language: 'cpp',
+      sourceCode: cppBSearch,
+      tests: [{ input: 'nums = [-1,0,3,5,9,12], target = 9', expectedOutput: '4' }],
+    }).status,
+    'accepted'
+  );
+});
+
+test('order-insensitive evaluation accepts valid reordered outputs while keeping ordered problems strict', () => {
+  const reversedTwoSum = `class Solution:
+    def twoSum(self, nums, target):
+        return [1, 0]`;
+  const res = evaluateCodeSubmission({
+    language: 'python',
+    sourceCode: reversedTwoSum,
+    problemContext: 'Two Sum: Return indices in any order.',
+    tests: [{ input: 'nums = [2, 7, 11, 15], target = 9', expectedOutput: '[0, 1]' }],
+  });
+  assert.equal(res.status, 'accepted');
+
+  // Ordered problem must still reject wrong order
+  const wrongOrder = evaluateCodeSubmission({
+    language: 'python',
+    sourceCode: reversedTwoSum,
+    problemContext: 'Sort Colors: Return the array sorted in ascending order.',
+    tests: [{ input: 'nums = [0, 1]', expectedOutput: '[0, 1]' }],
+  });
+  assert.equal(wrongOrder.status, 'wrong_answer');
 });

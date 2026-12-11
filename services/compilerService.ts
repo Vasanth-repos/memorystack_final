@@ -36,6 +36,7 @@ export async function runSampleTests(input: RunCodeRequest): Promise<SubmissionR
     sourceCode: input.sourceCode,
     tests: sampleTests,
     checkerType: judgeData.checkerType || 'trimmed',
+    problemContext: `${judgeData.title ?? ''} ${judgeData.statement ?? ''}`,
   });
 
   const complexity = analyzeComplexity(
@@ -99,6 +100,7 @@ export async function submitSolution(input: RunCodeRequest): Promise<SubmissionR
     sourceCode: input.sourceCode,
     tests: hiddenTests,
     checkerType: judgeData.checkerType || 'trimmed',
+    problemContext: `${judgeData.title ?? ''} ${judgeData.statement ?? ''}`,
   });
 
   const complexity = analyzeComplexity(

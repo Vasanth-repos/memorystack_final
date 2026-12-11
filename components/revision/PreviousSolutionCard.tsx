@@ -1,29 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ExternalLink, FileCode, CheckCircle2, Code2 } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FileCode, CheckCircle2, Code2 } from 'lucide-react-native';
 import type { PreviousSolutionSnapshot } from '../../types/revision';
 import { COLORS as C } from '../../constants/topics';
 import { useThemeColors } from '../../constants/theme';
 
-async function safeOpenProblemUrl(rawUrl: string) {
-  try {
-    const clean = /^https?:\/\//i.test(rawUrl.trim())
-      ? rawUrl.trim()
-      : `https://${rawUrl.trim()}`;
-    const ok = await Linking.canOpenURL(clean);
-    if (ok) {
-      await Linking.openURL(clean);
-    } else {
-      Alert.alert('Cannot open link', clean);
-    }
-  } catch {
-    Alert.alert('Cannot open link', 'The saved problem URL could not be opened.');
-  }
-}
-
 export function PreviousSolutionCard({
   solution,
-  problemUrl,
   referenceSolution,
   referenceExplanation,
 }: {
@@ -70,16 +53,6 @@ export function PreviousSolutionCard({
             ) : null}
           </View>
         ) : null}
-
-        {problemUrl && (
-          <Pressable
-            style={[s.linkButton, { backgroundColor: T.primary, marginTop: 12 }]}
-            onPress={() => safeOpenProblemUrl(problemUrl)}
-          >
-            <ExternalLink size={16} color="#fff" style={{ marginRight: 6 }} />
-            <Text style={s.linkButtonText}>Open problem on platform ↗</Text>
-          </Pressable>
-        )}
       </View>
     );
   }
