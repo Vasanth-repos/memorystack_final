@@ -239,6 +239,8 @@ def _build_cpp_harness(
 ) -> GeneratedHarness:
     imports = "\n".join(problem.required_imports)
     fn = problem.function_name
+    cls_name = problem.class_name or "Solution"
+    use_method = problem.call_style == "method"
     ret_type = problem.return_type or "int"
     call_blocks: list[str] = []
 
@@ -251,7 +253,7 @@ def _build_cpp_harness(
             decls.append(f"        {_CPP_TYPES[param.type]} {var_name} = {_cpp_literal(val, param.type)};")
             arg_names.append(var_name)
         args_str = ", ".join(arg_names)
-        call_expr = f"{fn}({args_str})"
+        call_expr = f"_ms_sol.{fn}({args_str})" if use_method else f"{fn}({args_str})"
         block = f"""    try {{
 {chr(10).join(decls)}
         auto _res = {call_expr};
@@ -349,6 +351,7 @@ std::string _ms_to_json(const std::vector<bool>& vec) {{
 int main() {{
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
+{f"    {cls_name} _ms_sol;" if use_method else ""}
 {chr(10).join(call_blocks)}
     return 0;
 }}
@@ -413,11 +416,10 @@ def _build_java_harness(
             var = f"_a{idx}_{p_idx}"
             decls.append(f"            {_JAVA_TYPES[param.type]} {var} = {_java_literal(val, param.type)};")
             args.append(var)
-        ret_java = _JAVA_TYPES[problem.return_type or "int"]
         blocks.append(
             f"""        try {{
 {chr(10).join(decls)}
-            {ret_java} _res = _sol.{fn}({", ".join(args)});
+            Object _res = _sol.{fn}({", ".join(args)});
             System.out.println("{RESULT_START_MARKER}{{\\"index\\":{idx},\\"ok\\":true,\\"result\\":" + _msToJson(_res) + "}}{RESULT_END_MARKER}");
         }} catch (Throwable _t) {{
             String _msg = _t.getClass().getSimpleName() + ": " + (_t.getMessage() == null ? "" : _t.getMessage());
@@ -507,6 +509,34 @@ public class Main {{
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < arr.length; i++) {{ if (i > 0) sb.append(','); sb.append(_msToJson(arr[i])); }}
         return sb.append(']').toString();
+    }}
+    private static String _msToJson(Object v) {{
+        if (v == null) return "null";
+        if (v instanceof Integer) return String.valueOf((Integer) v);
+        if (v instanceof Long) return String.valueOf((Long) v);
+        if (v instanceof Float) return String.valueOf((Float) v);
+        if (v instanceof Double) return String.valueOf((Double) v);
+        if (v instanceof Boolean) return ((Boolean) v) ? "true" : "false";
+        if (v instanceof String) return _msEscape((String) v);
+        if (v instanceof int[]) return _msToJson((int[]) v);
+        if (v instanceof long[]) return _msToJson((long[]) v);
+        if (v instanceof float[]) return _msToJson((float[]) v);
+        if (v instanceof double[]) return _msToJson((double[]) v);
+        if (v instanceof boolean[]) return _msToJson((boolean[]) v);
+        if (v instanceof String[]) return _msToJson((String[]) v);
+        if (v instanceof int[][]) return _msToJson((int[][]) v);
+        if (v instanceof String[][]) return _msToJson((String[][]) v);
+        if (v instanceof Collection<?>) {{
+            StringBuilder sb = new StringBuilder("[");
+            boolean first = true;
+            for (Object item : (Collection<?>) v) {{
+                if (!first) sb.append(',');
+                first = false;
+                sb.append(_msToJson(item));
+            }}
+            return sb.append(']').toString();
+        }}
+        return _msEscape(String.valueOf(v));
     }}
 
     public static void main(String[] args) {{
@@ -715,9 +745,34 @@ def _build_c_harness(
             call_stmt = f"        {c_inner}* _res = {fn}({', '.join(call_args)});"
             print_stmt = _c_print_array_stmt(inner, "_res", f"_retSize{idx}")
             cleanup = "        if (_res) free(_res);"
+        elif ret_type in ("list[list[int]]", "list[list[string]]"):
+            inner = ret_type[10:-2]
+            c_inner = _C_SCALAR_TYPES[inner]
+            decls.append(f"        int _retSize{idx} = 0;")
+            decls.append(f"        int* _retColSizes{idx} = NULL;")
+            call_args.extend([f"&_retSize{idx}", f"&_retColSizes{idx}"])
+            call_stmt = f"        {c_inner}** _res = {fn}({', '.join(call_args)});"
+            row_elem_print = _c_print_scalar_stmt(inner, "_res[_r][_c]").strip()
+            print_stmt = f"""        putchar('[');
+        for (int _r = 0; _r < _retSize{idx}; ++_r) {{
+            if (_r > 0) putchar(',');
+            int _cols = _retColSizes{idx} ? _retColSizes{idx}[_r] : 0;
+            putchar('[');
+            for (int _c = 0; _c < _cols; ++_c) {{
+                if (_c > 0) putchar(',');
+                {row_elem_print}
+            }}
+            putchar(']');
+        }}
+        putchar(']');"""
+            cleanup = f"""        if (_res) {{
+            for (int _r = 0; _r < _retSize{idx}; ++_r) {{ if (_res[_r]) free(_res[_r]); }}
+            free(_res);
+        }}
+        if (_retColSizes{idx}) free(_retColSizes{idx});"""
         else:
             raise HarnessGenerationError(
-                f"C harness currently supports scalar and 1D list return types, got '{ret_type}'."
+                f"C harness currently supports scalar, 1D, and 2D list return types, got '{ret_type}'."
             )
 
         blocks.append(

@@ -61,6 +61,39 @@ def test_generate_harness_all_8_languages(language: str, code: str) -> None:
     assert RESULT_END_MARKER in harness.source_code
 
 
+def test_cpp_method_and_function_call_styles() -> None:
+    base_kwargs = dict(
+        execution_mode=ExecutionMode.FUNCTION,
+        function_name="twoSum",
+        class_name="Solution",
+        parameters=[ParameterSpec(name="nums", type="list[int]"), ParameterSpec(name="target", type="int")],
+        return_type="list[int]",
+    )
+    cases = [TestCaseInput(inputs=[[2, 7, 11, 15], 9], expected_output=[0, 1])]
+    fn_h = generate_harness("cpp", "std::vector<int> twoSum(std::vector<int>& nums, int target) { return {0, 1}; }", ProblemMetadata(**base_kwargs, call_style="function"), cases)
+    method_h = generate_harness("cpp", "class Solution { public: std::vector<int> twoSum(std::vector<int>& nums, int target) { return {0, 1}; } };", ProblemMetadata(**base_kwargs, call_style="method"), cases)
+    assert "twoSum(_a1_0, _a1_1)" in fn_h.source_code
+    assert "Solution _ms_sol;" in method_h.source_code
+    assert "_ms_sol.twoSum(_a1_0, _a1_1)" in method_h.source_code
+
+
+def test_java_list_return_and_c_2d_list_return_harnesses() -> None:
+    problem = ProblemMetadata(
+        execution_mode=ExecutionMode.FUNCTION,
+        function_name="permute",
+        parameters=[ParameterSpec(name="nums", type="list[int]")],
+        return_type="list[list[int]]",
+    )
+    cases = [TestCaseInput(inputs=[[1, 2]], expected_output=[[1, 2], [2, 1]])]
+    java_h = generate_harness("java", "class Solution { public List<List<Integer>> permute(int[] nums) { return new ArrayList<>(); } }", problem, cases)
+    assert "Object _res = _sol.permute(" in java_h.source_code
+    assert "Collection<?>" in java_h.source_code
+
+    c_h = generate_harness("c", "int** permute(int* nums, int numsSize, int* returnSize, int** returnColumnSizes) { *returnSize = 0; return NULL; }", problem, cases)
+    assert "int** _res = permute(" in c_h.source_code
+    assert "&_retColSizes1" in c_h.source_code
+
+
 def test_harness_rejects_mismatched_input_type() -> None:
     problem = ProblemMetadata(
         execution_mode=ExecutionMode.FUNCTION,

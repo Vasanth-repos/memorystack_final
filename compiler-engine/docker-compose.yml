@@ -26,7 +26,7 @@ services:
       JUDGE0_BASE_URL: "${COMPOSE_JUDGE0_BASE_URL:-http://judge0-server:2358}"
     depends_on:
       judge0-server:
-        condition: service_started
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
     read_only: true
@@ -60,6 +60,12 @@ services:
       MAX_PROCESSES_AND_THREADS: "60"
       MAX_FILE_SIZE: "1024"
     privileged: true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:2358/about > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
     depends_on:
       judge0-db:
         condition: service_healthy

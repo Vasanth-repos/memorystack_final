@@ -66,7 +66,11 @@ class ProblemMetadata(BaseModel):
         min_length=1,
         max_length=64,
         pattern=r"^[A-Za-z_][A-Za-z0-9_]*$",
-        description="Class name for Java (and optional C++/Python/PHP/Ruby/JS class wrapper)",
+        description="Class name for Java (and C++/Python/PHP/Ruby/JS class wrapper)",
+    )
+    call_style: Literal["function", "method"] = Field(
+        default="function",
+        description="Structured invocation style for C++ ('function' for free function, 'method' for class_name method).",
     )
     parameters: list[ParameterSpec] = Field(default_factory=list)
     return_type: Optional[SupportedParamType] = None

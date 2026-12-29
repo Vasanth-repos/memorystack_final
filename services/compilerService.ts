@@ -67,6 +67,9 @@ async function tryRemoteCompilerEngine(
   if (!baseUrl) return null;
 
   const { prepared, functionMeta } = prepareEngineTests(tests, judgeData.starterCode?.python);
+  if (functionMeta && input.language === 'cpp' && judgeData.starterCode?.cpp?.includes('class Solution')) {
+    functionMeta.callStyle = 'method';
+  }
   const res = await callCompilerEngineRunTests({
     baseUrl,
     apiKey: getCompilerEngineApiKey(),

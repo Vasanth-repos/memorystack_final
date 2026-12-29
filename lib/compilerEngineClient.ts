@@ -79,6 +79,7 @@ export interface InferredParamSpec {
 export interface InferredFunctionMeta {
   functionName: string;
   className: string;
+  callStyle?: 'function' | 'method';
   parameters: InferredParamSpec[];
   returnType: InferredParamSpec['type'];
 }
@@ -201,7 +202,10 @@ function cParamList(params: InferredParamSpec[]): string {
   return parts.join(', ');
 }
 
-function cReturnType(ret: InferredParamSpec['type']): { typeStr: string; needsReturnSize: boolean } {
+function cReturnType(ret: InferredParamSpec['type']): {
+  typeStr: string;
+  extraParams: string;
+} {
   const map: Record<string, string> = {
     int: 'int',
     long: 'long long',
@@ -210,12 +214,22 @@ function cReturnType(ret: InferredParamSpec['type']): { typeStr: string; needsRe
     bool: 'bool',
     string: 'const char*',
   };
-  if (ret in map) return { typeStr: map[ret], needsReturnSize: false };
-  if (ret.startsWith('list[') && ret.endsWith(']') && !ret.startsWith('list[list[')) {
-    const inner = ret.slice(5, -1);
-    return { typeStr: `${map[inner] || 'int'}*`, needsReturnSize: true };
+  if (ret in map) return { typeStr: map[ret], extraParams: '' };
+  if (ret.startsWith('list[list[') && ret.endsWith(']]')) {
+    const inner = ret.slice(10, -2);
+    return {
+      typeStr: `${map[inner] || 'int'}**`,
+      extraParams: 'int* returnSize, int** returnColumnSizes',
+    };
   }
-  return { typeStr: 'int', needsReturnSize: false };
+  if (ret.startsWith('list[') && ret.endsWith(']')) {
+    const inner = ret.slice(5, -1);
+    return {
+      typeStr: `${map[inner] || 'int'}*`,
+      extraParams: 'int* returnSize',
+    };
+  }
+  return { typeStr: 'int', extraParams: '' };
 }
 
 function goType(t: InferredParamSpec['type']): string {
@@ -267,8 +281,8 @@ export function getCompilerStarterCode(
     case 'c': {
       const ret = cReturnType(meta?.returnType ?? 'int');
       const params = meta ? cParamList(meta.parameters) : 'const char* input';
-      const fullParams = ret.needsReturnSize
-        ? `${params}${params ? ', ' : ''}int* returnSize`
+      const fullParams = ret.extraParams
+        ? `${params}${params ? ', ' : ''}${ret.extraParams}`
         : params;
       return `${ret.typeStr} ${fn}(${fullParams}) {\n    // Write your code here\n}\n`;
     }
@@ -470,6 +484,7 @@ export async function callCompilerEngineRunTests(params: {
         execution_mode: 'function',
         function_name: functionMeta!.functionName,
         class_name: functionMeta!.className,
+        call_style: functionMeta!.callStyle ?? 'function',
         parameters: functionMeta!.parameters,
         return_type: functionMeta!.returnType,
         comparison_mode: comparisonMode || 'json',
