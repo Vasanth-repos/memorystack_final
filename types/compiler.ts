@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from './problem';
+import type { CompilerLanguage } from './problem';
 import type { ComplexityReport } from '../lib/complexityAnalyzer';
 
 export type SubmissionStatus =
@@ -15,7 +15,7 @@ export type SubmissionStatus =
 export interface RunCodeRequest {
   revisionId: string;
   practiceProblemId: string;
-  language: SupportedLanguage;
+  language: CompilerLanguage;
   sourceCode: string;
 }
 

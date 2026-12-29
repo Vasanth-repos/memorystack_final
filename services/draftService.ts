@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { SupportedLanguage } from '../types/problem';
+import type { CompilerLanguage } from '../types/problem';
 import { isDraftFresh } from '../lib/draftExpiry';
 import { safeJsonParse, userDraftKey } from '../lib/userStorageKeys';
 
 export async function loadDraft(
   id: string,
-  language: SupportedLanguage,
+  language: CompilerLanguage,
   userId = 'anonymous'
 ): Promise<string | null> {
   try {
@@ -29,7 +29,7 @@ export async function loadDraft(
 
 export async function saveDraft(
   id: string,
-  language: SupportedLanguage,
+  language: CompilerLanguage,
   source: string,
   userId = 'anonymous'
 ): Promise<void> {
@@ -46,7 +46,7 @@ export async function saveDraft(
 export async function clearDrafts(id: string, userId = 'anonymous'): Promise<void> {
   try {
     await Promise.all(
-      (['python', 'cpp', 'java'] as SupportedLanguage[]).map(l =>
+      (['python', 'cpp', 'java', 'javascript', 'c', 'go', 'php', 'ruby'] as CompilerLanguage[]).map(l =>
         AsyncStorage.removeItem(userDraftKey(userId, id, l))
       )
     );

@@ -26,7 +26,7 @@ import {
   outdentCurrentLine,
   type TextSelection,
 } from '../../lib/editorHelpers';
-import type { SupportedLanguage } from '../../types/problem';
+import type { CompilerLanguage } from '../../types/problem';
 
 const QUICK_SYMBOLS = [
   { label: '()', snippet: '()' },
@@ -54,7 +54,7 @@ export function LightweightCodeEditor({
   onChange: (v: string) => void;
   onReset?: () => void;
   onFocusEditor?: () => void;
-  language?: SupportedLanguage;
+  language?: CompilerLanguage;
 }) {
   const historyRef = useRef<string[]>([]);
   const inputRef = useRef<TextInput>(null);

@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { ChevronDown, ChevronUp, BookOpen, Play, Send } from 'lucide-react-native';
-import type { SupportedLanguage } from '../../../types/problem';
+import type { CompilerLanguage } from '../../../types/problem';
+import { getCompilerStarterCode } from '../../../lib/compilerEngineClient';
 import type { SubmissionResponse } from '../../../types/compiler';
 import { Button, Pill, ui } from '../../../components/UI';
 import { LanguageSelector } from '../../../components/compiler/LanguageSelector';
@@ -33,12 +34,13 @@ export default function Compiler() {
   const nav = useNavigation();
   const { data, loading, error, retry } = usePracticeProblem(id);
   const { C: T } = useThemeColors();
-  const [language, setLanguage] = useState<SupportedLanguage>('python');
+  const [language, setLanguage] = useState<CompilerLanguage>('python');
   const [busy, setBusy] = useState(false);
   const [showProblemDetail, setShowProblemDetail] = useState(false);
   const [result, setResult] = useState<SubmissionResponse>();
   const scrollRef = useRef<ScrollView>(null);
-  const { source, setSource } = useCodeDraft(id, language, data?.starterCode[language] ?? '');
+  const starterForLanguage = getCompilerStarterCode(language, data?.starterCode);
+  const { source, setSource } = useCodeDraft(id, language, starterForLanguage);
 
   useEffect(() => {
     const warn = () => {
@@ -165,10 +167,11 @@ export default function Compiler() {
 
         {/* Language Selector */}
         <LanguageSelector
+          extended
           value={language}
           onChange={l => {
             setLanguage(l);
-            setSource(data?.starterCode[l] ?? '');
+            setSource(getCompilerStarterCode(l, data?.starterCode));
           }}
         />
 
@@ -180,7 +183,7 @@ export default function Compiler() {
           onFocusEditor={() => {
             setTimeout(() => scrollRef.current?.scrollTo({ y: 210, animated: true }), 120);
           }}
-          onReset={() => setSource(data?.starterCode[language] ?? '')}
+          onReset={() => setSource(getCompilerStarterCode(language, data?.starterCode))}
         />
 
         {/* Action Buttons */}

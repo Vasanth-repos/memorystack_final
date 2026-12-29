@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from '../types/problem.ts';
+import type { CompilerLanguage } from '../types/problem.ts';
 
 export const ACTIVE_USER_POINTER_KEY = 'memory-stack-active-uid-v2';
 
@@ -24,7 +24,7 @@ export function userQueueDateKey(userId: string): string {
   return `cache_date:${sanitizeId(userId)}`;
 }
 
-export function userDraftKey(userId: string, revisionId: string, language: SupportedLanguage): string {
+export function userDraftKey(userId: string, revisionId: string, language: CompilerLanguage): string {
   return `compiler-draft:${sanitizeId(userId)}:${revisionId}:${language}`;
 }
 

@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from '../types/problem';
+import type { CompilerLanguage } from '../types/problem';
 import type { SubmissionStatus, TestResult } from '../types/compiler';
 import {
   canonicalizeJsonUnordered,
@@ -12,7 +12,7 @@ export interface EvaluatorTestCase {
 }
 
 export interface EvaluatorOptions {
-  language: SupportedLanguage;
+  language: CompilerLanguage;
   sourceCode: string;
   tests: EvaluatorTestCase[];
   checkerType?: CheckerType;
@@ -38,7 +38,7 @@ export interface EvaluatorOutput {
  */
 export function checkSyntax(
   code: string,
-  language: SupportedLanguage
+  language: CompilerLanguage
 ): { valid: boolean; error?: string } {
   const trimmed = code.trim();
   if (!trimmed) {

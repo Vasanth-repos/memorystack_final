@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SupportedLanguage } from '../types/problem';
+import type { CompilerLanguage } from '../types/problem';
 import { loadDraft, saveDraft } from '../services/draftService';
 import { useStore } from '../store/useStore';
 
-export function useCodeDraft(id: string, language: SupportedLanguage, starter = '') {
+export function useCodeDraft(id: string, language: CompilerLanguage, starter = '') {
   const userId = useStore(s => s.user?.id || 'anonymous');
   const [source, setSource] = useState(starter);
   const [loaded, setLoaded] = useState(false);

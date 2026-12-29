@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from '../types/problem';
+import type { CompilerLanguage } from '../types/problem';
 
 export interface ComplexityReport {
   detectedTimeComplexity: string;
@@ -63,7 +63,7 @@ function getComplexityRank(c: string): number {
  */
 export function analyzeComplexity(
   sourceCode: string,
-  language: SupportedLanguage = 'python',
+  language: CompilerLanguage = 'python',
   expectedTime: string = 'O(n)',
   expectedSpace: string = 'O(1)',
   runtimeSteps?: number

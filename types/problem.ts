@@ -1,6 +1,13 @@
 export type Platform = 'LeetCode' | 'Codeforces' | 'CodeChef';
 export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Unknown';
 export type SupportedLanguage = 'python' | 'cpp' | 'java';
+export type CompilerLanguage =
+  | SupportedLanguage
+  | 'javascript'
+  | 'c'
+  | 'go'
+  | 'php'
+  | 'ruby';
 
 export interface ProblemCatalogItem {
   id: string;
