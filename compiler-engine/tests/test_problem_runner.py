@@ -62,16 +62,25 @@ def test_generate_harness_all_8_languages(language: str, code: str) -> None:
 
 
 def test_cpp_method_and_function_call_styles() -> None:
-    base_kwargs = dict(
+    cases = [TestCaseInput(inputs=[[2, 7, 11, 15], 9], expected_output=[0, 1])]
+    fn_problem = ProblemMetadata(
         execution_mode=ExecutionMode.FUNCTION,
         function_name="twoSum",
         class_name="Solution",
+        call_style="function",
         parameters=[ParameterSpec(name="nums", type="list[int]"), ParameterSpec(name="target", type="int")],
         return_type="list[int]",
     )
-    cases = [TestCaseInput(inputs=[[2, 7, 11, 15], 9], expected_output=[0, 1])]
-    fn_h = generate_harness("cpp", "std::vector<int> twoSum(std::vector<int>& nums, int target) { return {0, 1}; }", ProblemMetadata(**base_kwargs, call_style="function"), cases)
-    method_h = generate_harness("cpp", "class Solution { public: std::vector<int> twoSum(std::vector<int>& nums, int target) { return {0, 1}; } };", ProblemMetadata(**base_kwargs, call_style="method"), cases)
+    method_problem = ProblemMetadata(
+        execution_mode=ExecutionMode.FUNCTION,
+        function_name="twoSum",
+        class_name="Solution",
+        call_style="method",
+        parameters=[ParameterSpec(name="nums", type="list[int]"), ParameterSpec(name="target", type="int")],
+        return_type="list[int]",
+    )
+    fn_h = generate_harness("cpp", "std::vector<int> twoSum(std::vector<int>& nums, int target) { return {0, 1}; }", fn_problem, cases)
+    method_h = generate_harness("cpp", "class Solution { public: std::vector<int> twoSum(std::vector<int>& nums, int target) { return {0, 1}; } };", method_problem, cases)
     assert "twoSum(_a1_0, _a1_1)" in fn_h.source_code
     assert "Solution _ms_sol;" in method_h.source_code
     assert "_ms_sol.twoSum(_a1_0, _a1_1)" in method_h.source_code
